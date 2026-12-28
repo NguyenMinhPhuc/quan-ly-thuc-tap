@@ -4,7 +4,7 @@
   const { html, fullName } = TT;
   const { dialog, toast } = TT.ui;
   const root = document.getElementById('app');
-  const state = { user: null, batches: [], batchId: '', data: null, q: '', job: '', compare: null };
+  const state = { user: null, batches: [], batchId: '', data: null, q: '', job: '', compare: null, grading: 0 };
   let store;
 
   const isAdmin = () => state.user.role === 'admin';
@@ -29,6 +29,31 @@
       }));
     }
     draw();
+    if (isAdmin()) gradeWaiting();
+  }
+
+  /* AI chấm lần lượt các bài mới nộp khi Admin mở trang. Bài đã thử trong phiên này không tự chấm lại. */
+  const tried = new Set();
+  async function gradeWaiting(again) {
+    if (!TT.ai.ready || state.grading || !state.data) return;
+    const data = state.data;
+    const key = (a) => a.id + a.submittedAt;
+    const taskOf = new Map(data.tasks.map((t) => [t.id, t]));
+    const list = data.assignments.filter((a) => a.status === 'submitted' && !TT.aiGrade(a) && taskOf.has(a.taskId) && (again || !tried.has(key(a))));
+    if (!list.length) return;
+    let error;
+    try {
+      for (state.grading = list.length; state.grading; state.grading--) {
+        const a = list[list.length - state.grading];
+        tried.add(key(a));
+        if (route() === 'theo-doi') draw();
+        await store.saveAiGrade(a.id, await TT.ai.grade(a, taskOf.get(a.taskId), data));
+      }
+    } catch (e) { error = e; list.forEach((a) => tried.add(key(a))); }
+    state.grading = 0;
+    if (!state.user) return;
+    await refresh();
+    if (error) toast(error.message, true);
   }
 
   function draw() {
@@ -152,13 +177,16 @@
   function taskDialog(task) {
     dialog({
       title: task.id ? 'Sửa việc' : 'Giao việc', submit: task.id ? 'Lưu thay đổi' : 'Giao việc', body: TT.admin.taskForm(task, state.data),
-      onOpen: (el) => el.querySelector('[name=forAll]').addEventListener('change', (e) => { el.querySelector('.pick').hidden = e.target.checked; }),
-      async onSubmit(f) {
+      onOpen(el) {
+        TT.reportViews.wire(el);
+        el.querySelector('[name=forAll]').addEventListener('change', (e) => { el.querySelector('.pick').hidden = e.target.checked; });
+      },
+      async onSubmit(f, form) {
         const forAll = f.has('forAll');
         const mssvs = forAll ? state.data.students.map((s) => s.mssv) : f.getAll('mssv');
         const lost = state.data.assignments.filter((a) => a.taskId === task.id && !mssvs.includes(a.mssv) && (a.result || a.link || TT.hasScore(a.score)));
         if (lost.length && !window.confirm(`Bỏ giao sẽ xóa bài đã nộp của ${lost.length} bạn. Tiếp tục?`)) throw new Error('Chưa lưu thay đổi.');
-        await store.saveTask({ id: task.id, batchId: state.batchId, title: f.get('title'), desc: f.get('desc').trim(), due: f.get('due'), weight: f.get('weight'), forAll }, mssvs);
+        await store.saveTask({ id: task.id, batchId: state.batchId, title: f.get('title'), desc: f.get('desc').trim(), due: f.get('due'), weight: f.get('weight'), forAll, report: TT.reportViews.read(form) }, mssvs);
         await refresh();
         toast(task.id ? 'Đã lưu thay đổi' : 'Đã giao việc');
       },
@@ -196,7 +224,7 @@
   }
 
   const actions = {
-    async logout() { await store.logout(); state.data = null; state.batchId = ''; await start(); },
+    async logout() { await store.logout(); state.user = null; state.data = null; state.batchId = ''; await start(); },
     'password-link'() {
       const typed = root.querySelector('[name=username]').value;
       dialog({
@@ -288,6 +316,20 @@
         async onSubmit(f) { await store.reviewWork(a.id, Object.fromEntries(f)); await refresh(); toast('Đã lưu đánh giá'); },
       });
     },
+    'ai-grade'() { gradeWaiting(true).catch((e) => toast(e.message, true)); },
+    'ai-approve'() {
+      const list = state.data.assignments.filter(TT.canApprove);
+      dialog({
+        title: 'Duyệt điểm AI', submit: `Duyệt ${list.length} bài`,
+        body: html`<p>Các bài này thành hoàn thành với điểm và nhận xét của AI. Bài dưới 5 điểm hoặc có cảnh báo không nằm trong danh sách.</p>
+          <ul class="lines">${list.map((a) => html`<li><span>${find('tasks', a.taskId).title}</span><span>${fullName(state.data.students.find((s) => s.mssv === a.mssv))}, <strong>${TT.fmtNum(a.ai.score)}</strong></span></li>`)}</ul>`,
+        async onSubmit() {
+          for (const a of list) await store.reviewWork(a.id, { status: 'done', score: a.ai.score, feedback: a.ai.feedback });
+          await refresh();
+          toast(`Đã duyệt ${list.length} bài`);
+        },
+      });
+    },
     'export-results'() { TT.download(`ket-qua-${TT.slug(state.data.batch.name)}.csv`, TT.toCsv(TT.admin.resultRows(state.data))); },
 
     async start(el) {
@@ -300,7 +342,7 @@
       const task = find('tasks', a.taskId);
       dialog({
         title: task.title, submit: 'Nộp kết quả', body: TT.student.submitForm(a, task),
-        async onSubmit(f) { await store.submitWork(a.id, { status: 'submitted', ...Object.fromEntries(f) }); await refresh(); toast('Đã nộp kết quả'); },
+        async onSubmit(f) { await store.submitWork(a.id, { status: 'submitted', result: TT.reportViews.readFields(f, task), link: f.get('link') }); await refresh(); toast('Đã nộp kết quả'); },
       });
     },
     'log-delete'(el) { confirmBox('Xóa nhật ký', 'Xóa ngày nhật ký này?', 'Xóa', async () => { await store.deleteLog(el.dataset.id); await refresh(); }); },

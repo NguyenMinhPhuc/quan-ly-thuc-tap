@@ -49,7 +49,9 @@
       <ul class="legend">${Object.entries(STATUS).map(([k, v]) => html`<li><span class="cell mini st-${k}">${v.icon}</span>${v.label}</li>`)}<li><span class="cell mini st-todo over">○</span>Quá hạn</li></ul>` : noTasks()}
       <div class="two">
         <section><h2>Chờ duyệt (${waiting.length})</h2>
-          ${waiting.length ? html`<ul class="lines">${waiting.map((a) => html`<li><button class="link" data-act="review" data-id="${a.id}">${taskOf.get(a.taskId)?.title}</button><span>${fullName(studentOf.get(a.mssv))}, nộp ${fmtShort(TT.today(new Date(a.submittedAt)))}</span></li>`)}</ul>` : html`<p class="muted">Không có bài nào đang chờ.</p>`}</section>
+          ${TT.ai.ready && waiting.length ? html`<p class="actions">${state.grading ? html`<span class="muted" role="status">AI đang chấm ${state.grading} bài...</span>` : waiting.some((a) => !TT.aiGrade(a)) ? html`<button data-act="ai-grade">AI chấm ${waiting.filter((a) => !TT.aiGrade(a)).length} bài</button>` : ''}
+            ${waiting.some(TT.canApprove) ? html`<button data-act="ai-approve">Duyệt ${waiting.filter(TT.canApprove).length} điểm AI</button>` : ''}</p>` : ''}
+          ${waiting.length ? html`<ul class="lines">${waiting.map((a) => html`<li><button class="link" data-act="review" data-id="${a.id}">${taskOf.get(a.taskId)?.title}</button><span>${fullName(studentOf.get(a.mssv))}, nộp ${fmtShort(TT.today(new Date(a.submittedAt)))}${TT.aiGrade(a) ? html`, AI: <strong>${fmtNum(TT.aiGrade(a).score)}</strong>${TT.aiGrade(a).warning ? ' (cần xem kỹ)' : ''}` : ''}</span></li>`)}</ul>` : html`<p class="muted">Không có bài nào đang chờ.</p>`}</section>
         <section><h2>Hơn 7 ngày chưa ghi nhật ký (${quiet.length})</h2>
           ${quiet.length ? html`<ul class="lines">${quiet.map((r) => html`<li>${nameLink(r.student)}<span>${r.lastLog ? 'Lần cuối ' + fmtDate(r.lastLog) : 'Chưa ghi lần nào'}</span></li>`)}</ul>` : html`<p class="muted">Không có bạn nào.</p>`}</section>
       </div>`;
@@ -118,6 +120,7 @@
       <label>Mô tả, yêu cầu cần nộp<textarea name="desc" rows="4">${task.desc}</textarea></label>
       <div class="grid2"><label>Hạn nộp<input name="due" type="date" value="${task.due}"></label>
       <label>Hệ số<input name="weight" type="number" min="0.5" step="0.5" value="${task.weight || 1}"></label></div>
+      ${TT.reportViews.editor(task.id ? task.report || [] : TT.DEFAULT_REPORT)}
       <fieldset><legend>Giao cho</legend>
         <label class="check"><input type="checkbox" name="forAll" ${all ? html`checked` : ''}> Cả đợt, kể cả bạn được thêm sau</label>
         <div class="pick" ${all ? html`hidden` : ''}>${data.students.map((s) => html`<label class="check"><input type="checkbox" name="mssv" value="${s.mssv}" ${chosen.has(s.mssv) ? html`checked` : ''}> ${fullName(s)} <span class="muted">${s.class}</span></label>`)}</div>
@@ -125,15 +128,18 @@
   }
 
   function reviewForm(a, task, student) {
+    const ai = TT.aiGrade(a);
+    const status = ai ? (ai.score >= 5 ? 'done' : 'revise') : a.status === 'submitted' ? 'done' : a.status;
     return html`
       <p><strong>${fullName(student)}</strong> <span class="muted">${student.mssv}, ${student.class}</span></p>
       <dl class="info"><div><dt>Hạn nộp</dt><dd>${due(task, a)}</dd></div><div><dt>Trạng thái</dt><dd>${chip(a.status)}</dd></div></dl>
       ${task.desc ? html`<p class="pre muted">${task.desc}</p>` : ''}
       <h3>Bài nộp</h3>
-      ${a.result || a.link ? html`<div class="work"><p class="pre">${a.result}</p>${link(a.link)}</div>` : html`<p class="muted">Bạn này chưa nộp gì.</p>`}
-      <div class="grid2"><label>Kết luận<select name="status">${options(STATUS, a.status === 'submitted' ? 'done' : a.status)}</select></label>
-      <label>Điểm (0 đến 10)<input name="score" inputmode="decimal" value="${a.score ?? ''}"></label></div>
-      <label>Nhận xét cho sinh viên<textarea name="feedback" rows="3">${a.feedback}</textarea></label>`;
+      ${a.result || a.link ? html`<div class="work">${TT.reportViews.show(a, task)}${link(a.link)}</div>` : html`<p class="muted">Bạn này chưa nộp gì.</p>`}
+      ${ai ? TT.reportViews.grade(ai) : ''}
+      <div class="grid2"><label>Kết luận<select name="status">${options(STATUS, status)}</select></label>
+      <label>Điểm (0 đến 10)<input name="score" inputmode="decimal" value="${ai ? ai.score : a.score ?? ''}"></label></div>
+      <label>Nhận xét cho sinh viên<textarea name="feedback" rows="3">${ai ? ai.feedback : a.feedback}</textarea></label>`;
   }
 
   /* ---------- Kết quả ---------- */

@@ -36,16 +36,18 @@
     <label>Hạn<input name="due" type="date" value="${item.due}"></label>
     <label class="narrow">Hệ số<input name="weight" type="number" min="0.5" step="0.5" value="${item.weight}"></label>
     <button type="button" class="link quiet" data-remove aria-label="Bỏ việc này">Bỏ</button>
-    <label class="full">Yêu cầu<input name="desc" value="${item.desc}" placeholder="Không bắt buộc"></label></li>`;
+    <label class="full">Yêu cầu<input name="desc" value="${item.desc}" placeholder="Không bắt buộc"></label>
+    <div class="full-row">${TT.reportViews.editor(item.report || TT.DEFAULT_REPORT)}</div></li>`;
 
   const splitForm = (data) => {
     const { templates } = team(data.batch);
     return html`
       <label>Công việc lớn<input name="job" autofocus placeholder="Ví dụ: Trang đăng ký câu lạc bộ"></label>
-      <label>Mô tả chung, sẽ kèm vào từng việc<textarea name="jobDesc" rows="2"></textarea></label>
-      <div class="grid3"><label>Mẫu tách việc<select name="template">${templates.map((t) => html`<option value="${t.id}">${t.name}</option>`)}</select></label>
+      <label>${TT.ai.ready ? 'Mô tả công việc cho AI đọc' : 'Mô tả chung, sẽ kèm vào từng việc'}<textarea name="jobDesc" rows="${TT.ai.ready ? 6 : 2}" placeholder="${TT.ai.ready ? 'Mục tiêu, chức năng cần có, công nghệ, sản phẩm phải nộp' : ''}"></textarea></label>
+      <div class="grid3"><label>${TT.ai.ready ? 'Cách tách' : 'Mẫu tách việc'}<select name="template">${TT.ai.ready ? html`<option value="">AI đọc mô tả</option>` : ''}${templates.map((t) => html`<option value="${t.id}">${t.name}</option>`)}</select></label>
       <label>Bắt đầu<input name="start" type="date" value="${TT.today()}"></label><label>Hạn chung<input name="end" type="date" value="${data.batch.end && data.batch.end > TT.today() ? data.batch.end : TT.addDays(TT.today(), 14)}"></label></div>
       ${data.students.some((s) => (s.roles || []).length) ? '' : html`<p class="warn">Chưa bạn nào có vai trò. Vào mục Vai trò để gán, hoặc chọn người cho từng việc bên dưới.</p>`}
+      ${TT.ai.ready ? html`<p class="actions" data-ai><button type="button" data-ai-split>AI tách việc</button><span class="muted" role="status"></span></p>` : ''}
       <h3>Các việc sẽ giao</h3><ol class="steps-edit" data-rows></ol>
       <button type="button" data-add>Thêm việc</button>`;
   };
@@ -55,10 +57,30 @@
     const rows = el.querySelector('[data-rows]');
     const field = (n) => el.querySelector(`[name=${n}]`);
     const { templates } = team(data.batch);
-    const fill = () => {
-      const template = templates.find((t) => t.id === field('template').value) || { steps: [] };
+    const put = (template) => {
       rows.innerHTML = TT.splitJob({ start: field('start').value, due: field('end').value, template }, data).map((i) => splitRow(i, data)).join('');
     };
+    const fill = () => {
+      const box = el.querySelector('[data-ai]');
+      if (box) box.hidden = Boolean(field('template').value);
+      put(templates.find((t) => t.id === field('template').value) || { steps: [] });
+    };
+    const askAi = async (button) => {
+      const note = button.nextElementSibling;
+      const desc = field('jobDesc').value.trim();
+      note.className = 'muted';
+      if (!TT.clean(field('job').value) || !desc) { note.textContent = 'Hãy nhập tên và mô tả công việc trước.'; return; }
+      button.disabled = true;
+      note.textContent = 'AI đang đọc mô tả, thường mất dưới một phút...';
+      try {
+        const steps = await TT.ai.split({ title: field('job').value, desc, start: field('start').value, due: field('end').value }, data);
+        if (field('template').value) return; // đã chuyển sang mẫu có sẵn trong lúc chờ
+        put({ steps });
+        note.textContent = `AI đề xuất ${steps.length} việc. Hãy xem lại trước khi giao.`;
+        button.textContent = 'Tách lại';
+      } catch (e) { note.className = 'stamp'; note.textContent = e.message; } finally { button.disabled = false; }
+    };
+    TT.reportViews.wire(el);
     const redate = () => {
       const list = [...rows.children].filter((li) => li.dataset.phase);
       const last = Math.max(1, ...list.map((li) => Number(li.dataset.phase)));
@@ -73,6 +95,7 @@
       }
     });
     el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-ai-split]')) askAi(e.target.closest('[data-ai-split]'));
       if (e.target.closest('[data-remove]')) e.target.closest('li').remove();
       if (e.target.closest('[data-add]')) rows.insertAdjacentHTML('beforeend', String(splitRow({ title: '', role: '', due: field('end').value, weight: 1, desc: '', mssvs: [] }, data)));
     });
@@ -82,7 +105,8 @@
     const get = (li, n) => li.querySelector(`[name=${n}]`).value;
     const title = TT.clean(form.querySelector('[name=job]').value);
     if (!title) TT.check.fail('Hãy đặt tên cho công việc lớn.');
-    const common = form.querySelector('[name=jobDesc]').value.trim();
+    // Mô tả cho AI đã nằm trong yêu cầu từng việc, chỉ mẫu có sẵn mới cần kèm mô tả chung
+    const common = form.querySelector('[name=template]').value ? form.querySelector('[name=jobDesc]').value.trim() : '';
     const rows = [...form.querySelectorAll('[data-rows] > li')];
     if (!rows.length) TT.check.fail('Cần ít nhất một việc để giao.');
     const jobId = TT.uid();
@@ -93,7 +117,7 @@
       const who = get(li, 'person');
       const mssvs = who === 'all' ? TT.holders(data, role).map((s) => s.mssv) : [who].filter(Boolean);
       if (!mssvs.length) TT.check.fail(`Chưa chọn người cho việc "${name}".`);
-      return [{ batchId: data.batch.id, title: name, desc: [get(li, 'desc').trim(), common].filter(Boolean).join('\n\n'), due: get(li, 'due'), weight: get(li, 'weight'), forAll: false, jobId, jobTitle: title, role }, mssvs];
+      return [{ batchId: data.batch.id, title: name, desc: [get(li, 'desc').trim(), common].filter(Boolean).join('\n\n'), due: get(li, 'due'), weight: get(li, 'weight'), forAll: false, report: TT.reportViews.read(li), jobId, jobTitle: title, role }, mssvs];
     });
   }
 

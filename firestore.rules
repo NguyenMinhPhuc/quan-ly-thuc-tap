@@ -4,10 +4,10 @@ rules_version = '2';
 // Mô hình dữ liệu
 // ===============================================================
 // admins/{email}               rỗng; chỉ tạo trong Firebase Console
-// batches/{id ngẫu nhiên}      name, start, end, createdAt
-// tasks/{id ngẫu nhiên}        batchId, title, desc, due, weight, forAll, createdAt
+// batches/{id ngẫu nhiên}      name, start, end, roles, templates, createdAt
+// tasks/{id ngẫu nhiên}        batchId, title, desc, due, weight, forAll, report (mẫu báo cáo), jobId, jobTitle, role, createdAt
 // students/{batchId_mssv}      batchId, mssv, email, họ tên, liên hệ, đơn vị, điểm tổng kết (thông tin cá nhân)
-// assignments/{taskId_mssv}    batchId, taskId, mssv, email, status, result, link, submittedAt, score, feedback
+// assignments/{taskId_mssv}    batchId, taskId, mssv, email, status, result, link, submittedAt, score, feedback, ai (điểm AI đề xuất, chỉ Admin ghi)
 // logs/{id ngẫu nhiên}         batchId, mssv, email, date, hours, content, issue, createdAt
 //
 // Sinh viên được nhận ra bằng email đã xác minh. Mọi thứ không được cho phép bên dưới đều bị từ chối.

@@ -45,7 +45,7 @@
     }
   }]));
 
-  async function openFirebaseStore({ emulators, ...config }) {
+  async function openFirebaseStore({ emulators, ai, ...config }) {
     for (const src of SDK) await loadScript(src);
     const firebase = window.firebase;
     firebase.initializeApp(config);
@@ -239,6 +239,8 @@
         await ref.update(check.work(input, (await ref.get()).data()));
       },
       async reviewWork(id, input) { await T('assignments').doc(id).update(check.review(input)); },
+
+      async saveAiGrade(id, ai) { await T('assignments').doc(id).update({ ai }); },
 
       async addLog(batchId, input) {
         const [me] = await inBatch('students', batchId, true);

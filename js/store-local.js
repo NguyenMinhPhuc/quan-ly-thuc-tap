@@ -215,6 +215,12 @@
       write('assignments', read('assignments').map((a) => (a.id === id ? { ...a, ...fields } : a)));
     },
 
+    /** Điểm AI đề xuất, chưa phải điểm chính thức. */
+    async saveAiGrade(id, ai) {
+      need('admin');
+      write('assignments', read('assignments').map((a) => (a.id === id ? { ...a, ai } : a)));
+    },
+
     async addLog(batchId, input) {
       const u = need('student');
       if (!read('students').some((s) => s.batchId === batchId && s.mssv === u.username)) fail('Bạn không thuộc đợt thực tập này.');

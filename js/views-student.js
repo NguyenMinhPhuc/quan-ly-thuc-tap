@@ -21,14 +21,16 @@
           ${t.desc ? html`<p class="pre">${t.desc}</p>` : ''}
           ${a.feedback ? html`<p class="pre feedback"><strong>Nhận xét:</strong> ${a.feedback}</p>` : ''}
           ${a.status === 'done' && TT.hasScore(a.score) ? html`<p>Điểm: <strong>${fmtNum(a.score)}</strong></p>` : ''}
-          ${a.result || a.link ? html`<div class="work"><p class="pre">${a.result}</p>${link(a.link)}</div>` : ''}
+          ${a.result || a.link ? html`<div class="work">${TT.reportViews.show(a, t)}${link(a.link)}</div>` : ''}
           ${a.status === 'done' ? '' : html`<p class="actions">${a.status === 'todo' ? html`<button data-act="start" data-id="${a.id}">Bắt đầu làm</button>` : ''}<button class="primary" data-act="submit" data-id="${a.id}">${a.status === 'submitted' ? 'Sửa bài nộp' : 'Nộp kết quả'}</button></p>`}</li>`;
       })}</ul>` : empty('Chưa có việc nào', 'Khi được giao việc, bạn sẽ thấy yêu cầu và hạn nộp ở đây.')}`;
   }
 
   const submitForm = (a, task) => html`
     ${task.desc ? html`<p class="pre muted">${task.desc}</p>` : ''}
-    <label>Kết quả đã làm<textarea name="result" rows="5" autofocus>${a.result}</textarea></label>
+    ${task.due ? html`<p>Hạn nộp: ${due(task, a)}</p>` : ''}
+    ${a.status === 'revise' && a.feedback ? html`<p class="pre feedback"><strong>Cần sửa:</strong> ${a.feedback}</p>` : ''}
+    ${TT.reportViews.fields(task, a.result)}
     <label>Liên kết (GitHub, Google Drive...)<input name="link" type="url" value="${a.link}" placeholder="https://"></label>`;
 
   function journal(data) {
