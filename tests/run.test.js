@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 globalThis.window = globalThis;
-for (const f of ['util', 'xlsx', 'roster', 'xlsx-write', 'model', 'followup', 'team', 'report']) {
+for (const f of ['util', 'xlsx', 'roster', 'xlsx-write', 'model', 'followup', 'connect', 'team', 'report']) {
   (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'));
 }
 const TT = globalThis.TT;
@@ -224,4 +224,72 @@ test('phiếu đánh giá: tổng theo trọng số khi đủ tiêu chí, trư�
   assert.equal(TT.summarize({ ...s, finalScore: 9, evaluation: { attitude: 10, skill: 6 } }, data, '2027-01-18').final, 9);
   assert.deepEqual(TT.check.evaluation({ a: '8,5', b: '', c: 0 }), { a: 8.5, c: 0 });
   assert.throws(() => TT.check.criteria([{ name: 'A', weight: 90, source: 'manual' }]), /100%/);
+});
+
+test('nộp lại: giữ bản cũ cùng góp ý, chỉ khi bài bị trả lại, tối đa 10 lần', () => {
+  const old = { status: 'revise', result: 'v1', link: '', submittedAt: '2027-01-05T01:00:00.000Z', feedback: 'thêm số liệu', score: 4 };
+  const next = TT.check.work({ status: 'submitted', result: 'v2', link: '' }, old);
+  assert.deepEqual(next.history, [{ result: 'v1', link: '', submittedAt: old.submittedAt, feedback: 'thêm số liệu', score: 4 }]);
+  assert.equal('history' in TT.check.work({ status: 'submitted', result: 'v3' }, { ...old, ...next }), false);
+  assert.equal(TT.nextHistory({ ...old, result: '' }), null);
+  const full = Array.from({ length: 10 }, (_, i) => ({ result: `r${i}` }));
+  const h = TT.nextHistory({ ...old, history: full });
+  assert.deepEqual([h.length, h[0].result, h[1].result, h[9].result], [10, 'r0', 'r2', 'v1']);
+});
+
+test('hạn nộp lại thay hạn cũ; sửa theo góp ý không thành nộp trễ', () => {
+  const task = { due: '2027-01-05' };
+  const a = { status: 'revise', submittedAt: '2027-01-04T05:00:00.000Z', redue: '2027-01-12' };
+  assert.equal(TT.isOverdue(a, task, '2027-01-10'), false);
+  assert.equal(TT.isOverdue(a, task, '2027-01-13'), true);
+  const again = (day) => ({ ...a, status: 'submitted', submittedAt: `${day}T05:00:00.000Z`, history: [{ submittedAt: a.submittedAt }] });
+  assert.equal(TT.isLateSubmit(again('2027-01-11'), task), false);
+  assert.equal(TT.isLateSubmit(again('2027-01-14'), task), true);
+  assert.throws(() => TT.check.review({ status: 'revise', score: '', feedback: '' }), /Lời phê/);
+  assert.equal('redue' in TT.check.review({ status: 'done', score: 8, feedback: '', redue: '2027-01-12' }), false);
+});
+
+test('điểm danh: trễ nửa buổi, có phép và buổi đã hủy không tính; cảnh báo khi vắng', () => {
+  const meetings = ['a', 'b', 'c', 'd', 'x'].map((id) => ({ id, cancelledAt: id === 'x' ? 't' : undefined }));
+  const attendance = [['a', 'present'], ['b', 'late'], ['c', 'excused'], ['d', 'absent'], ['x', 'absent']].map(([meetingId, status]) => ({ meetingId, status, mssv: '1' }));
+  const data = base({ meetings, attendance });
+  const r = TT.attendanceOf(data.students[0], data);
+  assert.deepEqual([r.came, r.total, r.score], [2, 4, 5]);
+  assert.match(TT.alerts(data, '2027-01-06')[0].items[0].text, /Vắng không phép 1/);
+  assert.equal(TT.attendanceOf(data.students[0], base()).score, null);
+});
+
+test('lịch gặp: kiểm tra dữ liệu và câu trả lời của sinh viên', () => {
+  const ok = { title: 'Họp', date: '2027-01-08', start: '08:00', end: '09:00', place: '', note: '' };
+  assert.equal(TT.check.meeting(ok).title, 'Họp');
+  assert.throws(() => TT.check.meeting({ ...ok, date: '2027-02-30' }), /ngày/);
+  assert.throws(() => TT.check.meeting({ ...ok, end: '07:00' }), /sau giờ/);
+  const row = { status: 'invited' };
+  const before = new Date('2027-01-07T00:00:00');
+  assert.throws(() => TT.check.reply({ reply: 'no', reason: ' ' }, ok, row, before), /lý do/);
+  assert.throws(() => TT.check.reply({ reply: 'yes' }, ok, row, new Date('2027-01-08T08:00:00')), /đã bắt đầu/);
+  assert.throws(() => TT.check.reply({ reply: 'yes' }, ok, { status: 'absent' }, before), /đã điểm danh/);
+  assert.equal(TT.check.reply({ reply: 'yes', reason: 'x' }, ok, row, before).reason, '');
+});
+
+test('thông báo: đúng người, đúng thời điểm, mới nhất trước', () => {
+  const now = new Date('2027-01-09T10:00:00');
+  const T = (d) => new Date(`2027-01-${d}T08:00:00`).toISOString();
+  const data = base({
+    tasks: [{ id: 'a', title: 'A', due: '2027-01-10', createdAt: T('04') }],
+    assignments: [{ id: 'a_1', taskId: 'a', mssv: '1', status: 'todo', submittedAt: '' }],
+    comments: [{ assignmentId: 'a_1', taskId: 'a', mssv: '1', by: 'student', text: 'hỏi', createdAt: T('05') }],
+    meetings: [{ id: 'm', title: 'M', date: '2027-01-08', start: '08:00', end: '', place: '', createdAt: T('05') }],
+    attendance: [{ id: 'm_1', meetingId: 'm', mssv: '1', status: 'invited', reply: 'no', reason: 'ốm', repliedAt: T('06') }],
+  });
+  const mine = TT.news(data, 'student', now).map((n) => n.title);
+  assert.deepEqual(mine, ['Sắp đến hạn: A', 'Lịch gặp mới: M', 'Việc mới: A']);
+  const his = TT.news(data, 'admin', now).map((n) => n.title);
+  assert.equal(his.length, 3);
+  assert.match(his[0], /Chưa điểm danh: M/);
+  assert.match(his[1], /xin vắng/);
+  assert.match(his[2], /hỏi trong: A/);
+  data.comments.push({ ...data.comments[0], by: 'teacher', createdAt: T('07') });
+  assert.equal(TT.openQuestions(data).length, 0);
+  assert.equal(TT.news(data, 'student', now)[1].title, 'Giảng viên nhắn trong: A');
 });

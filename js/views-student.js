@@ -9,27 +9,28 @@
     const roleOf = TT.roleLabels(data.batch);
     const order = { revise: 0, doing: 1, todo: 1, submitted: 2, done: 3 };
     const list = data.assignments.filter((a) => taskOf.has(a.taskId)).sort((a, b) =>
-      order[a.status] - order[b.status] || (taskOf.get(a.taskId).due || '9').localeCompare(taskOf.get(b.taskId).due || '9'));
+      order[a.status] - order[b.status] || (TT.dueOf(a, taskOf.get(a.taskId)) || '9').localeCompare(TT.dueOf(b, taskOf.get(b.taskId)) || '9'));
     const open = list.filter((a) => a.status !== 'done' && a.status !== 'submitted').length;
     return html`
       <header class="page-head"><div><h1>Việc của tôi</h1><p>${list.length ? (open ? `${open} việc cần làm` : 'Bạn đã nộp hết các việc được giao.') : ''}</p></div></header>
       ${TT.followViews.weekNudge(data)}
       ${list.length ? html`<ul class="works">${list.map((a) => {
         const t = taskOf.get(a.taskId);
-        const graded = a.feedback || (a.status === 'done' && TT.hasScore(a.score));
+        const graded = (a.feedback && !(TT.staleReview(a) && a.history?.length)) || (a.status === 'done' && TT.hasScore(a.score));
         return html`<li data-flip="${a.id}"><div class="work-top"><h2>${t.title}</h2>${chip(a.status)}</div>
           ${t.jobTitle ? html`<p class="muted">Thuộc công việc: ${t.jobTitle}${roleOf.get(t.role) ? `, vai trò ${roleOf.get(t.role)}` : ''}</p>` : ''}
           <p>Hạn nộp: ${due(t, a)}</p>
           ${t.desc ? html`<p class="pre">${t.desc}</p>` : ''}
           ${graded ? marks(a.status === 'done' ? a.score : null, a.feedback) : ''}
           ${a.result || a.link ? html`<details class="sent" data-open-key="${a.id}"><summary>Bài đã nộp</summary><div class="work">${TT.reportViews.show(a, t)}${link(a.link)}</div></details>` : ''}
-          ${a.status === 'done' ? '' : html`<p class="actions">${a.status === 'todo' ? html`<button data-act="start" data-id="${a.id}">Bắt đầu làm</button>` : ''}<button class="primary" data-act="submit" data-id="${a.id}">${a.status === 'submitted' ? 'Sửa bài nộp' : 'Nộp kết quả'}</button></p>`}</li>`;
+          ${TT.connectViews.history(a, t)}
+          <p class="actions">${a.status === 'done' ? '' : html`${a.status === 'todo' ? html`<button data-act="start" data-id="${a.id}">Bắt đầu làm</button>` : ''}<button class="primary" data-act="submit" data-id="${a.id}">${a.status === 'submitted' ? 'Sửa bài nộp' : a.status === 'revise' ? 'Nộp lại' : 'Nộp kết quả'}</button>`}${TT.connectViews.talkButton(a, data)}</p></li>`;
       })}</ul>` : empty('Chưa có việc nào', 'Khi được giao việc, bạn sẽ thấy yêu cầu và hạn nộp ở đây.')}`;
   }
 
   const submitForm = (a, task) => html`
     ${task.desc ? html`<p class="pre muted">${task.desc}</p>` : ''}
-    ${task.due ? html`<p>Hạn nộp: ${due(task, a)}</p>` : ''}
+    ${TT.dueOf(a, task) ? html`<p>Hạn nộp: ${due(task, a)}</p>` : ''}
     ${a.status === 'revise' && a.feedback ? html`<p class="pre warn"><strong>Cần sửa:</strong> ${a.feedback}</p>` : ''}
     ${TT.reportViews.fields(task, a.result)}
     <label>Liên kết (GitHub, Google Drive...)<input name="link" type="url" value="${a.link}" placeholder="https://"></label>`;
@@ -57,8 +58,8 @@
   }
 
   TT.student = {
-    nav: [['viec', 'Việc của tôi'], ['nhat-ky', 'Nhật ký tuần'], ['nhat-ky-ngay', 'Nhật ký ngày'], ['ket-qua', 'Kết quả']],
-    views: { viec: work, 'nhat-ky': (data, state) => TT.followViews.myWeeks(data, state), 'nhat-ky-ngay': journal, 'ket-qua': result },
+    nav: [['viec', 'Việc của tôi'], ['nhat-ky', 'Nhật ký tuần'], ['nhat-ky-ngay', 'Nhật ký ngày'], ['lich-gap', 'Lịch gặp'], ['ket-qua', 'Kết quả']],
+    views: { viec: work, 'nhat-ky': (data, state) => TT.followViews.myWeeks(data, state), 'nhat-ky-ngay': journal, 'lich-gap': (data) => TT.connectViews.myMeetings(data), 'ket-qua': result },
     submitForm,
   };
 })(window.TT);

@@ -54,7 +54,7 @@
 
   /* ---------- Cảnh báo sớm ---------- */
   /** Ngưỡng cảnh báo: "soon" là nên nhắc, "now" là cần liên hệ ngay. Tính bằng ngày, trừ khi ghi khác. */
-  const LIMITS = { dueSoon: 2, quietSoon: 7, quietNow: 14, overdueNow: 7, overdueTasksNow: 2, weeksNow: 2, lowScore: 5 };
+  const LIMITS = { dueSoon: 2, quietSoon: 7, quietNow: 14, overdueNow: 7, overdueTasksNow: 2, weeksNow: 2, absentNow: 2, lowScore: 5 };
 
   function studentAlerts(student, data, today = TT.today()) {
     const out = [];
@@ -64,7 +64,7 @@
     const logs = data.logs.filter((l) => l.mssv === student.mssv);
     const weeks = (data.weeks || []).filter((w) => w.mssv === student.mssv);
 
-    const over = mine.filter((a) => TT.isOverdue(a, taskOf.get(a.taskId), today)).map((a) => taskOf.get(a.taskId)).sort((a, b) => a.due.localeCompare(b.due));
+    const over = mine.filter((a) => TT.isOverdue(a, taskOf.get(a.taskId), today)).map((a) => ({ title: taskOf.get(a.taskId).title, due: TT.dueOf(a, taskOf.get(a.taskId)) })).sort((a, b) => a.due.localeCompare(b.due));
     if (over.length) {
       const days = daysBetween(over[0].due, today);
       add(over.length >= LIMITS.overdueTasksNow || days > LIMITS.overdueNow,
@@ -73,7 +73,7 @@
 
     const start = data.batch.start || localDate(data.batch.createdAt) || today;
     if (start <= today && !(data.batch.end && data.batch.end < today)) {
-      const seen = [...logs.map((l) => l.date), ...weeks.map((w) => localDate(w.submittedAt)), ...mine.map((a) => localDate(a.submittedAt))].filter(Boolean).sort().pop();
+      const seen = [...logs.map((l) => l.date), ...weeks.map((w) => localDate(w.submittedAt)), ...mine.map((a) => localDate(a.submittedAt)), ...(data.comments || []).filter((c) => c.by === 'student' && c.mssv === student.mssv).map((c) => localDate(c.createdAt))].filter(Boolean).sort().pop();
       const quiet = daysBetween(seen > start ? seen : start, today);
       if (quiet > LIMITS.quietSoon) add(quiet > LIMITS.quietNow, seen ? `${quiet} ngày không cập nhật, lần cuối ${TT.fmtDate(seen)}` : `Chưa cập nhật gì từ đầu đợt (${quiet} ngày)`);
     }
@@ -82,6 +82,9 @@
       const missing = weeksOf(data.batch, today).filter((w) => w.ended && !have.has(w.id));
       if (missing.length) add(missing.length >= LIMITS.weeksNow, `Thiếu nhật ký tuần ${missing.map((w) => w.n).join(', ')}`);
     }
+
+    const { absent } = TT.attendanceOf(student, data);
+    if (absent) add(absent >= LIMITS.absentNow, `Vắng không phép ${absent} buổi gặp`);
 
     const { average } = TT.summarize(student, data, today);
     if (average !== null && average < LIMITS.lowScore) add(true, `Điểm trung bình các việc đang là ${TT.fmtNum(average, 2)}`);
@@ -103,8 +106,8 @@
   }
 
   /* ---------- Đánh giá cuối đợt ---------- */
-  /** Nguồn điểm: tasks và journal tự tính được, manual thì giảng viên nhập. */
-  const SOURCES = { manual: 'Giảng viên nhập', tasks: 'Tự tính từ điểm các việc', journal: 'Tự tính từ nhật ký tuần' };
+  /** Nguồn điểm: tasks, journal và attendance tự tính được, manual thì giảng viên nhập. */
+  const SOURCES = { manual: 'Giảng viên nhập', tasks: 'Tự tính từ điểm các việc', journal: 'Tự tính từ nhật ký tuần', attendance: 'Tự tính từ điểm danh' };
   const CRITERIA = [
     { id: 'work', name: 'Kết quả công việc', weight: 60, source: 'tasks' },
     { id: 'journal', name: 'Nhật ký tuần', weight: 10, source: 'journal' },
@@ -143,7 +146,7 @@
   }
   /** Điểm từng tiêu chí và tổng. Tổng chỉ có khi mọi tiêu chí đã có điểm. */
   function evaluate(student, data, average, today = TT.today()) {
-    const auto = { tasks: average, journal: journalScore(student, data, today).score };
+    const auto = { tasks: average, journal: journalScore(student, data, today).score, attendance: TT.attendanceOf(student, data).score };
     const items = criteriaOf(data.batch).map((c) => {
       const typed = student.evaluation?.[c.id];
       const own = auto[c.source] ?? null;

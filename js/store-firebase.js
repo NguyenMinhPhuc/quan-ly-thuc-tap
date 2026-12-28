@@ -62,7 +62,9 @@
     const T = (name) => db.collection(name);
     const rows = (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id }));
     // Ngày nộp nhật ký tuần do máy chủ ghi, đổi sang chuỗi ISO như các bảng khác
-    const weekRow = (w) => ({ ...w, submittedAt: w.submittedAt?.toDate ? w.submittedAt.toDate().toISOString() : w.submittedAt });
+    const isoTime = (key) => (r) => ({ ...r, [key]: r[key]?.toDate ? r[key].toDate().toISOString() : r[key] });
+    const weekRow = isoTime('submittedAt');
+    const commentRow = isoTime('createdAt');
     const now = () => new Date().toISOString();
     const email = () => auth.currentUser?.email.toLowerCase() || fail('Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
     const isAdmin = async () => (await T('admins').doc(email()).get()).exists;
@@ -71,6 +73,16 @@
       if (own) q = q.where('email', '==', email());
       return rows(await q.get());
     };
+
+    /** Quy tắc Firestore bản cũ chưa có các bảng thêm sau: coi như bảng trống để phần còn lại của trang vẫn chạy.
+        off ghi lại các bảng chưa dùng được. */
+    const LATER = ['weeks', 'comments', 'meetings', 'attendance'];
+    const whenReady = (promise, table, off) => promise.catch((e) => {
+      if (e.code !== 'permission-denied' || !LATER.includes(table)) throw e;
+      off?.add(table);
+      return [];
+    });
+    const inLater = (table, batchId, own, off) => whenReady(inBatch(table, batchId, own), table, off);
 
     /** Ghi nhiều thay đổi. Firestore giới hạn 500 thao tác mỗi lần nên chia nhỏ. */
     async function commit(ops) {
@@ -89,8 +101,8 @@
     async function moveEmail(batchId, changes) {
       if (!changes.size) return [];
       const ops = [];
-      for (const table of ['assignments', 'logs', 'weeks']) {
-        for (const r of await inBatch(table, batchId)) if (changes.has(r.mssv)) ops.push(['update', table, r.id, { email: changes.get(r.mssv) }]);
+      for (const table of ['assignments', 'logs', 'weeks', 'comments', 'attendance']) {
+        for (const r of await inLater(table, batchId)) if (changes.has(r.mssv)) ops.push(['update', table, r.id, { email: changes.get(r.mssv) }]);
       }
       return ops;
     }
@@ -155,22 +167,26 @@
       },
       async loadBatch(batchId) {
         const own = !(await isAdmin());
-        // Quy tắc Firestore cũ chưa có bảng weeks: phần còn lại của trang vẫn phải chạy
-        let weeksOff = false;
-        const loadWeeks = inBatch('weeks', batchId, own).catch((e) => { if (e.code !== 'permission-denied') throw e; weeksOff = true; return []; });
-        const [batch, students, assignments, logs, weeks] = await Promise.all([
-          T('batches').doc(batchId).get(), inBatch('students', batchId, own), inBatch('assignments', batchId, own), inBatch('logs', batchId, own), loadWeeks,
+        const off = new Set();
+        const [batch, students, assignments, logs, weeks, comments, attendance] = await Promise.all([
+          T('batches').doc(batchId).get(), inBatch('students', batchId, own), inBatch('assignments', batchId, own), inBatch('logs', batchId, own),
+          ...['weeks', 'comments', 'attendance'].map((table) => inLater(table, batchId, own, off)),
         ]);
         if (!batch.exists) fail('Không tìm thấy đợt thực tập.');
         if (own && !students.length) fail('Bạn không thuộc đợt thực tập này.');
         const tasks = own
           ? (await Promise.all(assignments.map((a) => T('tasks').doc(a.taskId).get()))).filter((d) => d.exists).map((d) => ({ ...d.data(), id: d.id }))
           : await inBatch('tasks', batchId);
+        const meetings = own
+          ? (await Promise.all(attendance.map((r) => T('meetings').doc(r.meetingId).get()))).filter((d) => d.exists).map((d) => ({ ...d.data(), id: d.id }))
+          : await inLater('meetings', batchId, false, off);
         return {
           batch: { ...batch.data(), id: batch.id }, students: students.sort(TT.byName), assignments,
           tasks: tasks.sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.createdAt.localeCompare(b.createdAt)),
           logs: logs.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
-          weeks: weeks.map(weekRow).sort((a, b) => b.week.localeCompare(a.week)), weeksOff,
+          weeks: weeks.map(weekRow).sort((a, b) => b.week.localeCompare(a.week)),
+          comments: comments.map(commentRow).sort((a, b) => a.createdAt.localeCompare(b.createdAt)), attendance, meetings: meetings.sort(TT.byMeeting),
+          weeksOff: off.has('weeks'), talkOff: off.has('comments'), meetOff: off.has('attendance'),
         };
       },
       async saveBatch({ id, ...input }) { await T('batches').doc(id).update(check.batch(input)); },
@@ -178,7 +194,7 @@
       async saveCriteria(batchId, list) { await T('batches').doc(batchId).update({ criteria: check.criteria(list) }); },
       async deleteBatch(id) {
         const ops = [];
-        for (const table of ['weeks', 'logs', 'assignments', 'tasks', 'students']) for (const r of await inBatch(table, id)) ops.push(['delete', table, r.id]);
+        for (const table of ['comments', 'attendance', 'meetings', 'weeks', 'logs', 'assignments', 'tasks', 'students']) for (const r of await inLater(table, id)) ops.push(['delete', table, r.id]);
         await commit([...ops, ['delete', 'batches', id]]);
       },
 
@@ -198,6 +214,8 @@
         if (batchId && added.length) {
           const [tasks, all] = await Promise.all([inBatch('tasks', id), inBatch('assignments', id)]);
           for (const { id: key, ...a } of TT.newAssignments(tasks.filter((t) => t.forAll), added, all)) ops.push(['set', 'assignments', key, a]);
+          const [meetings, rolls] = await Promise.all([inLater('meetings', id), inLater('attendance', id)]);
+          for (const { id: key, ...r } of TT.newAttendance(TT.openMeetings(meetings), added, rolls)) ops.push(['set', 'attendance', key, r]);
         }
         await commit([...ops, ...await moveEmail(id, moved)]);
         const incoming = new Set(roster.map((s) => s.mssv));
@@ -215,12 +233,13 @@
         const { id: given, ...task } = check.task(input, mssvs);
         const id = given || uid();
         const chosen = new Set(mssvs);
-        const [students, all, before] = await Promise.all([
-          inBatch('students', task.batchId), inBatch('assignments', task.batchId), given ? T('tasks').doc(id).get() : null,
+        const [students, all, before, comments] = await Promise.all([
+          inBatch('students', task.batchId), inBatch('assignments', task.batchId), given ? T('tasks').doc(id).get() : null, given ? inLater('comments', task.batchId) : [],
         ]);
         const current = all.filter((a) => a.taskId === id);
         const ops = [['set', 'tasks', id, { createdAt: now(), ...before?.data(), ...task }]];
         for (const a of current) if (!chosen.has(a.mssv)) ops.push(['delete', 'assignments', a.id]);
+        for (const c of comments) if (c.taskId === id && !chosen.has(c.mssv)) ops.push(['delete', 'comments', c.id]);
         for (const { id: key, ...a } of TT.newAssignments([{ ...task, id }], students.filter((s) => chosen.has(s.mssv)), current)) ops.push(['set', 'assignments', key, a]);
         await commit(ops);
       },
@@ -238,12 +257,19 @@
       async deleteTask(id) {
         const { batchId } = (await T('tasks').doc(id).get()).data();
         const mine = (await inBatch('assignments', batchId)).filter((a) => a.taskId === id);
-        await commit([...mine.map((a) => ['delete', 'assignments', a.id]), ['delete', 'tasks', id]]);
+        const comments = (await inLater('comments', batchId)).filter((c) => c.taskId === id);
+        await commit([...comments.map((c) => ['delete', 'comments', c.id]), ...mine.map((a) => ['delete', 'assignments', a.id]), ['delete', 'tasks', id]]);
       },
 
       async submitWork(id, input) {
         const ref = T('assignments').doc(id);
-        await ref.update(check.work(input, (await ref.get()).data()));
+        const { history, ...fields } = check.work(input, (await ref.get()).data());
+        if (!history) return ref.update(fields);
+        try { await ref.update({ ...fields, history }); } catch (e) {
+          // Quy tắc bản cũ chưa cho ghi history: vẫn phải nộp lại được, chỉ là chưa giữ bản trước
+          if (e.code !== 'permission-denied') throw e;
+          await ref.update(fields);
+        }
       },
       async reviewWork(id, input) { await T('assignments').doc(id).update(check.review(input)); },
 
@@ -265,10 +291,52 @@
         else await T('weeks').doc(id).set({ batchId, mssv: me.mssv, email: email(), ...fields, submittedAt: firebase.firestore.FieldValue.serverTimestamp() });
       },
 
+      async addComment(assignmentId, input) {
+        const text = check.comment(input);
+        const { batchId, taskId, mssv, email: owner } = (await T('assignments').doc(assignmentId).get()).data();
+        await T('comments').doc(uid()).set({
+          batchId, assignmentId, taskId, mssv, email: owner, by: (await isAdmin()) ? 'teacher' : 'student', text, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+      },
+
+      async saveMeetings(batchId, list, mssvs) {
+        check.invited(mssvs);
+        const chosen = new Set(mssvs);
+        const [students, meetings, rolls] = await Promise.all([inBatch('students', batchId), inBatch('meetings', batchId), inBatch('attendance', batchId)]);
+        const ops = [];
+        const createdAt = now();
+        for (const { id: given, forAll, ...input } of list) {
+          const id = given || uid();
+          const old = meetings.find((m) => m.id === id);
+          const { id: _, ...before } = old || {};
+          const fields = check.meeting(input);
+          const row = { batchId, createdAt, ...before, ...fields, forAll: Boolean(forAll), ...(old && TT.meetingChanged(old, fields) ? { changedAt: now() } : {}) };
+          ops.push(['set', 'meetings', id, row]);
+          const current = rolls.filter((r) => r.meetingId === id);
+          for (const r of current) if (!chosen.has(r.mssv)) ops.push(['delete', 'attendance', r.id]);
+          for (const { id: key, ...r } of TT.newAttendance([{ ...row, id }], students.filter((s) => chosen.has(s.mssv)), current)) ops.push(['set', 'attendance', key, r]);
+        }
+        await commit(ops);
+      },
+      async cancelMeeting(id) { await T('meetings').doc(id).update({ cancelledAt: now() }); },
+      async deleteMeeting(id) {
+        const { batchId } = (await T('meetings').doc(id).get()).data();
+        const mine = (await inBatch('attendance', batchId)).filter((r) => r.meetingId === id);
+        await commit([...mine.map((r) => ['delete', 'attendance', r.id]), ['delete', 'meetings', id]]);
+      },
+      async saveAttendance(marks) { await commit(Object.entries(marks).map(([id, status]) => ['update', 'attendance', id, { status: check.attendance(status) }])); },
+      async replyMeeting(id, input) {
+        const ref = T('attendance').doc(id);
+        const row = (await ref.get()).data();
+        await ref.update(check.reply(input, (await T('meetings').doc(row.meetingId).get()).data(), row));
+      },
+
       async exportAll() {
         const out = { app: 'quan-ly-thuc-tap-firebase', version: 1, savedAt: now() };
         for (const table of ['batches', 'students', 'tasks', 'assignments', 'logs']) out[table] = rows(await T(table).get());
-        out.weeks = rows(await T('weeks').get()).map(weekRow);
+        for (const table of LATER) out[table] = await whenReady(T(table).get().then(rows), table);
+        out.weeks = out.weeks.map(weekRow);
+        out.comments = out.comments.map(commentRow);
         return JSON.stringify(out);
       },
     });
