@@ -165,3 +165,9 @@ test('thư viện mẫu viết báo: thêm vào đợt mà không sửa phần �
   const all = TT.splitJob({ start: '2027-01-01', due: '2027-03-01', template: saved.templates[0] }, data).find((s) => s.role === TT.ALL);
   assert.deepEqual(all.mssvs, ['A', 'B']);
 });
+
+test('đếm số ngày còn lại qua ranh giới tháng, năm', () => {
+  assert.equal(TT.daysBetween('2026-12-28', '2027-01-03'), 6);
+  assert.equal(TT.daysBetween('2027-01-03', '2027-01-03'), 0);
+  assert.equal(TT.daysBetween('2027-03-01', '2027-02-27'), -2);
+});

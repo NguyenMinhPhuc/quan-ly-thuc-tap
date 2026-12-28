@@ -2,7 +2,7 @@
 (function (TT) {
   'use strict';
   const { html, fullName, fmtNum } = TT;
-  const { chip, empty, link, due } = TT.ui;
+  const { chip, marks, empty, link, due } = TT.ui;
 
   function work(data) {
     const taskOf = new Map(data.tasks.map((t) => [t.id, t]));
@@ -15,13 +15,13 @@
       <header class="page-head"><div><h1>Việc của tôi</h1><p>${list.length ? (open ? `${open} việc cần làm` : 'Bạn đã nộp hết các việc được giao.') : ''}</p></div></header>
       ${list.length ? html`<ul class="works">${list.map((a) => {
         const t = taskOf.get(a.taskId);
-        return html`<li class="st-${a.status}"><div class="work-top"><h2>${t.title}</h2>${chip(a.status)}</div>
+        const graded = a.feedback || (a.status === 'done' && TT.hasScore(a.score));
+        return html`<li data-flip="${a.id}"><div class="work-top"><h2>${t.title}</h2>${chip(a.status)}</div>
           ${t.jobTitle ? html`<p class="muted">Thuộc công việc: ${t.jobTitle}${roleOf.get(t.role) ? `, vai trò ${roleOf.get(t.role)}` : ''}</p>` : ''}
           <p>Hạn nộp: ${due(t, a)}</p>
           ${t.desc ? html`<p class="pre">${t.desc}</p>` : ''}
-          ${a.feedback ? html`<p class="pre feedback"><strong>Nhận xét:</strong> ${a.feedback}</p>` : ''}
-          ${a.status === 'done' && TT.hasScore(a.score) ? html`<p>Điểm: <strong>${fmtNum(a.score)}</strong></p>` : ''}
-          ${a.result || a.link ? html`<div class="work">${TT.reportViews.show(a, t)}${link(a.link)}</div>` : ''}
+          ${graded ? marks(a.status === 'done' ? a.score : null, a.feedback) : ''}
+          ${a.result || a.link ? html`<details class="sent" data-open-key="${a.id}"><summary>Bài đã nộp</summary><div class="work">${TT.reportViews.show(a, t)}${link(a.link)}</div></details>` : ''}
           ${a.status === 'done' ? '' : html`<p class="actions">${a.status === 'todo' ? html`<button data-act="start" data-id="${a.id}">Bắt đầu làm</button>` : ''}<button class="primary" data-act="submit" data-id="${a.id}">${a.status === 'submitted' ? 'Sửa bài nộp' : 'Nộp kết quả'}</button></p>`}</li>`;
       })}</ul>` : empty('Chưa có việc nào', 'Khi được giao việc, bạn sẽ thấy yêu cầu và hạn nộp ở đây.')}`;
   }
@@ -29,7 +29,7 @@
   const submitForm = (a, task) => html`
     ${task.desc ? html`<p class="pre muted">${task.desc}</p>` : ''}
     ${task.due ? html`<p>Hạn nộp: ${due(task, a)}</p>` : ''}
-    ${a.status === 'revise' && a.feedback ? html`<p class="pre feedback"><strong>Cần sửa:</strong> ${a.feedback}</p>` : ''}
+    ${a.status === 'revise' && a.feedback ? html`<p class="pre warn"><strong>Cần sửa:</strong> ${a.feedback}</p>` : ''}
     ${TT.reportViews.fields(task, a.result)}
     <label>Liên kết (GitHub, Google Drive...)<input name="link" type="url" value="${a.link}" placeholder="https://"></label>`;
 
@@ -49,8 +49,8 @@
     const info = [['Họ và tên', fullName(s)], ['MSSV', s.mssv], ['Lớp', s.class], ['Vai trò', TT.roleNames(s, data.batch).join(', ')], ['Đơn vị thực tập', s.company], ['Người liên hệ', s.contact], ['Email', s.email], ['Điện thoại', s.phone]].filter(([, v]) => v);
     return html`
       <header class="page-head"><div><h1>Kết quả</h1><p>${data.batch.name}</p></div></header>
-      <dl class="figures"><div><dt>Hoàn thành</dt><dd>${r.count.done}/${r.total}</dd></div><div><dt>Giờ làm</dt><dd>${fmtNum(r.hours) || 0}</dd></div><div><dt>Điểm hiện tại</dt><dd>${fmtNum(r.final, 2) || '–'}</dd></div><div><dt>Xếp loại</dt><dd>${r.grade || '–'}</dd></div></dl>
-      ${s.finalNote ? html`<section class="block"><h2>Nhận xét chung</h2><p class="pre">${s.finalNote}</p></section>` : ''}
+      ${marks(r.final, s.finalNote || (r.grade ? '' : 'Điểm hiện ra khi việc đầu tiên của bạn được chấm.'), { digits: 2, cls: 'final', extra: r.grade })}
+      <dl class="figures"><div><dt>Hoàn thành</dt><dd>${r.count.done}/${r.total}</dd></div><div><dt>Giờ làm</dt><dd>${fmtNum(r.hours) || 0}</dd></div></dl>
       <section class="block"><h2>Thông tin của tôi</h2><dl class="info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl><p class="muted">Thông tin sai thì báo giảng viên phụ trách để sửa.</p></section>`;
   }
 

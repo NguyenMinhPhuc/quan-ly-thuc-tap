@@ -14,7 +14,7 @@
       <div class="sheet"><table class="matrix"><thead><tr><th scope="col">Sinh viên</th>${roles.map((r) => html`<th scope="col"><button class="link" data-act="role-edit" data-id="${r.id}">${r.name}</button><small>${TT.holders(data, r.id).length} bạn</small></th>`)}</tr></thead>
       <tbody>${data.students.map((s) => html`<tr><th scope="row">${fullName(s)}<small>${s.mssv}</small></th>${roles.map((r) => {
         const on = (s.roles || []).includes(r.id);
-        return html`<td><button class="cell ${on ? 'role-on' : ''}" data-act="role-toggle" data-id="${s.id}" data-role="${r.id}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${fullName(s)}, ${r.name}">${on ? '✓' : ''}</button></td>`;
+        return html`<td><button class="cell ${on ? 'role-on' : ''}" data-act="role-toggle" data-id="${s.id}" data-role="${r.id}" data-key="${s.id} ${r.id}" data-val="${on}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${fullName(s)}, ${r.name}"><span>${on ? '✓' : ''}</span></button></td>`;
       })}</tr>`)}</tbody></table></div>
       <section class="block"><div class="page-head"><div><h2>Mẫu tách việc</h2><p>Mỗi mẫu là danh sách các bước và vai trò phụ trách.</p></div><button data-act="template-new">Thêm mẫu</button></div>
       ${extra.map((l) => html`<p class="actions"><button data-act="template-add" data-id="${l.template.id}">Thêm mẫu "${l.template.name}"</button><span class="muted">Có sẵn ${l.template.steps.length} việc, kèm vai trò: ${l.roles.map((r) => r.name).join(', ')}.</span></p>`)}
@@ -98,8 +98,8 @@
     });
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-ai-split]')) askAi(e.target.closest('[data-ai-split]'));
-      if (e.target.closest('[data-remove]')) e.target.closest('li').remove();
-      if (e.target.closest('[data-add]')) rows.insertAdjacentHTML('beforeend', String(splitRow({ title: '', role: '', due: field('end').value, weight: 1, desc: '', mssvs: [] }, data)));
+      if (e.target.closest('[data-remove]')) TT.motion.reflow(rows, () => e.target.closest('li').remove());
+      if (e.target.closest('[data-add]')) TT.motion.reflow(rows, () => rows.insertAdjacentHTML('beforeend', String(splitRow({ title: '', role: '', due: field('end').value, weight: 1, desc: '', mssvs: [] }, data))));
     });
     fill();
   }
@@ -140,10 +140,10 @@
     const rows = el.querySelector('[data-rows]');
     TT.reportViews.wire(el);
     el.addEventListener('click', (e) => {
-      if (e.target.closest('[data-remove]')) e.target.closest('li').remove();
+      if (e.target.closest('[data-remove]')) TT.motion.reflow(rows, () => e.target.closest('li').remove());
       if (e.target.closest('[data-add]')) {
         const phases = [...rows.querySelectorAll('[name=phase]')].map((i) => Number(i.value) || 1);
-        rows.insertAdjacentHTML('beforeend', String(stepRow({ title: '', role: '', phase: phases.length ? Math.max(...phases) : 1, weight: 1, who: 'one', desc: '' }, roles)));
+        TT.motion.reflow(rows, () => rows.insertAdjacentHTML('beforeend', String(stepRow({ title: '', role: '', phase: phases.length ? Math.max(...phases) : 1, weight: 1, who: 'one', desc: '' }, roles))));
       }
     });
   }

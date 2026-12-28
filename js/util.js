@@ -26,6 +26,8 @@ window.TT = window.TT || {};
     const [y, m, d] = iso.split('-').map(Number);
     return today(new Date(y, m - 1, d + n));
   };
+  /** Số ngày từ a đến b, âm khi b đã qua. */
+  const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
   const fmtDate = (iso) => {
     const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso || '');
     return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
@@ -82,5 +84,5 @@ window.TT = window.TT || {};
   };
   const slug = (s) => plain(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-  Object.assign(TT, { esc, html, render, today, addDays, fmtDate, fmtShort, fmtNum, plain, clean, uid, safeUrl, actionCode, toCsv, download, slug });
+  Object.assign(TT, { esc, html, render, today, addDays, daysBetween, fmtDate, fmtShort, fmtNum, plain, clean, uid, safeUrl, actionCode, toCsv, download, slug });
 })(window.TT);

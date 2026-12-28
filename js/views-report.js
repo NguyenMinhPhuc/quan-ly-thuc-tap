@@ -15,8 +15,8 @@
       const box = e.target.closest('.rep');
       if (!box) return;
       const rows = box.querySelector('[data-rep-rows]');
-      if (e.target.closest('[data-rep-remove]')) e.target.closest('li').remove();
-      else if (e.target.closest('[data-rep-add]')) rows.insertAdjacentHTML('beforeend', String(row({ name: '', hint: '', points: 1 })));
+      if (e.target.closest('[data-rep-remove]')) TT.motion.reflow(rows, () => e.target.closest('li').remove());
+      else if (e.target.closest('[data-rep-add]')) TT.motion.reflow(rows, () => rows.insertAdjacentHTML('beforeend', String(row({ name: '', hint: '', points: 1 }))));
       else return;
       box.querySelector('[data-rep-count]').textContent = rows.children.length;
     });

@@ -3,7 +3,7 @@
 Công cụ quản lý thực tập nhiều đợt, viết bằng HTML, CSS và JavaScript thuần. Mở là chạy, không cần cài đặt hay build.
 
 - **Admin**: thả file danh sách để tạo đợt, giao việc, theo dõi tiến độ, chấm điểm, tổng hợp kết quả, xem thống kê và so sánh các đợt.
-- **Sinh viên**: xem việc của mình, nộp kết quả, ghi nhật ký, xem điểm và nhận xét.
+- **Sinh viên**: xem việc của mình, nộp kết quả, ghi nhật ký, xem điểm và lời phê.
 
 ## Hai chế độ lưu dữ liệu
 
@@ -90,6 +90,7 @@ Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí).
 | `js/ai.js` | Gọi Gemini qua Firebase AI Logic |
 | `js/store-local.js`, `js/store-firebase.js` | Hai nơi lưu, cùng một bộ hàm |
 | `js/views-admin.js`, `js/views-student.js`, `js/charts.js`, `js/ui.js` | Giao diện |
+| `css/style.css`, `js/motion.js` | Màu, chữ và chuyển động (thông số lấy theo Animate UI, viết lại bằng CSS/JS thuần) |
 | `js/app.js` | Điều phối |
 | `firestore.rules` | Phân quyền phía Firebase |
 
@@ -97,4 +98,4 @@ Chạy kiểm thử: `node --test tests/*.test.js`
 
 Thử với Firebase giả lập: `npx firebase-tools emulators:start --project demo-tt`, rồi đặt trong `js/config.js` (đừng commit): `{ apiKey: 'fake', projectId: 'demo-tt', emulators: { auth: '127.0.0.1:9099', firestore: '127.0.0.1:8080' } }`.
 
-Phông chữ Be Vietnam Pro (SIL OFL, xem `fonts/LICENSE`). Thư viện Firebase JS SDK 13.5.1 (Apache 2.0) nằm trong `vendor/firebase`.
+Phông chữ Be Vietnam Pro và Playwrite VN (SIL OFL, xem `fonts/LICENSE`, `fonts/LICENSE-playwrite-vn`). Thư viện Firebase JS SDK 13.5.1 (Apache 2.0) nằm trong `vendor/firebase`.
