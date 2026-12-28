@@ -77,3 +77,12 @@ test('kiểm tra dữ liệu nhập', () => {
   assert.throws(() => TT.check.work({ status: 'submitted', result: ' ' }, { status: 'doing' }), /trước khi nộp/);
   assert.throws(() => TT.check.work({ status: 'doing' }, { status: 'done' }), /đã được duyệt/);
 });
+
+test('lấy mã từ liên kết đặt mật khẩu, kể cả khi thiếu apiKey hoặc bị bọc', () => {
+  const link = 'https://x.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=Ab-1_z&apiKey=&lang=vi';
+  const want = { mode: 'resetPassword', code: 'Ab-1_z' };
+  assert.deepEqual(TT.actionCode(link), want);
+  assert.deepEqual(TT.actionCode('https://www.google.com/url?q=' + encodeURIComponent(link)), want);
+  assert.deepEqual(TT.actionCode('?' + link.split('?')[1]), want);
+  assert.deepEqual(TT.actionCode('https://example.com'), { mode: '', code: '' });
+});

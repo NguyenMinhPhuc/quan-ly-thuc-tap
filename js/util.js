@@ -52,6 +52,16 @@ window.TT = window.TT || {};
     } catch { return ''; }
   };
 
+  /** Lấy mã trong liên kết Firebase gửi qua email, kể cả khi liên kết bị dịch vụ thư bọc lại. */
+  const actionCode = (link) => {
+    let s = String(link || '').trim();
+    for (let i = 0; i < 3 && !/[?&]oobCode=/.test(s); i++) {
+      try { s = decodeURIComponent(s); } catch { break; }
+    }
+    const pick = (name) => (new RegExp(`[?&]${name}=([\\w-]+)`).exec(s) || [])[1] || '';
+    return { mode: pick('mode'), code: pick('oobCode') };
+  };
+
   /** Ô bắt đầu bằng = + - @ được thêm dấu ' để Excel không hiểu là công thức. */
   const csvCell = (v) => {
     let s = String(v ?? '');
@@ -72,5 +82,5 @@ window.TT = window.TT || {};
   };
   const slug = (s) => plain(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-  Object.assign(TT, { esc, html, render, today, addDays, fmtDate, fmtShort, fmtNum, plain, clean, uid, safeUrl, toCsv, download, slug });
+  Object.assign(TT, { esc, html, render, today, addDays, fmtDate, fmtShort, fmtNum, plain, clean, uid, safeUrl, actionCode, toCsv, download, slug });
 })(window.TT);
