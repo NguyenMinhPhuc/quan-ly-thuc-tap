@@ -31,7 +31,7 @@
     const rowOf = new Map(st.rows.map((r) => [r.student.mssv, r]));
     return html`
       <header class="page-head"><div><h1>Theo dõi</h1>
-        <p>${active.length} sinh viên đang thực tập, ${st.count.done}/${st.total} lượt việc hoàn thành${st.overdue ? html`, <span class="stamp">${st.overdue} quá hạn</span>` : ''}</p></div>${data.tasks.length ? newButtons() : ''}</header>
+        <p>${active.length} sinh viên đang thực tập, ${st.count.done}/${st.total} lượt việc hoàn thành${st.overdue ? html`, <span class="stamp">${st.overdue} quá hạn</span>` : ''}${waiting.length ? html`, <button class="link" data-act="to-waiting">${waiting.length} bài chờ duyệt</button>` : ''}</p></div>${data.tasks.length ? newButtons() : ''}</header>
       ${data.tasks.length ? html`
       <div class="toolbar">${search(state)}${jobs.length ? html`<select data-job aria-label="Lọc theo công việc lớn"><option value="">Mọi công việc</option>${jobs.map(([id, title]) => html`<option value="${id}" ${id === state.job ? html`selected` : ''}>${title}</option>`)}</select>` : ''}<span class="muted">Bấm vào một ô để xem bài và chấm điểm.</span></div>
       <div class="sheet"><table class="matrix">
@@ -42,16 +42,16 @@
             if (!a) return html`<td class="none"><span class="sr">Không giao</span></td>`;
             const over = TT.isOverdue(a, t);
             const score = a.status === 'done' && TT.hasScore(a.score) ? fmtNum(a.score) : '';
-            return html`<td><button class="cell st-${a.status} ${over ? 'over' : ''}" data-act="review" data-id="${a.id}"
-              title="${fullName(s)}: ${STATUS[a.status].label}${over ? ', quá hạn' : ''}" aria-label="${fullName(s)}, ${t.title}: ${STATUS[a.status].label}${over ? ', quá hạn' : ''}">${score || STATUS[a.status].icon}</button></td>`;
+            return html`<td><button class="cell st-${a.status} ${over ? 'over' : ''}" data-act="review" data-id="${a.id}" data-key="${a.id}" data-val="${a.status} ${score}"
+              title="${fullName(s)}: ${STATUS[a.status].label}${over ? ', quá hạn' : ''}" aria-label="${fullName(s)}, ${t.title}: ${STATUS[a.status].label}${over ? ', quá hạn' : ''}"><span class="${score ? 'score' : ''}">${score || STATUS[a.status].icon}</span></button></td>`;
           })}
           <td class="num">${rowOf.get(s.mssv).count.done}/${rowOf.get(s.mssv).total}</td></tr>`)}</tbody></table></div>
       <ul class="legend">${Object.entries(STATUS).map(([k, v]) => html`<li><span class="cell mini st-${k}">${v.icon}</span>${v.label}</li>`)}<li><span class="cell mini st-todo over">○</span>Quá hạn</li></ul>` : noTasks()}
       <div class="two">
-        <section><h2>Chờ duyệt (${waiting.length})</h2>
+        <section id="cho-duyet" tabindex="-1"><h2>Chờ duyệt (${waiting.length})</h2>
           ${TT.ai.ready && waiting.length ? html`<p class="actions">${state.grading ? html`<span class="muted" role="status">AI đang chấm ${state.grading} bài...</span>` : waiting.some((a) => !TT.aiGrade(a)) ? html`<button data-act="ai-grade">AI chấm ${waiting.filter((a) => !TT.aiGrade(a)).length} bài</button>` : ''}
             ${waiting.some(TT.canApprove) ? html`<button data-act="ai-approve">Duyệt ${waiting.filter(TT.canApprove).length} điểm AI</button>` : ''}</p>` : ''}
-          ${waiting.length ? html`<ul class="lines">${waiting.map((a) => html`<li><button class="link" data-act="review" data-id="${a.id}">${taskOf.get(a.taskId)?.title}</button><span>${fullName(studentOf.get(a.mssv))}, nộp ${fmtShort(TT.today(new Date(a.submittedAt)))}${TT.aiGrade(a) ? html`, AI: <strong>${fmtNum(TT.aiGrade(a).score)}</strong>${TT.aiGrade(a).warning ? ' (cần xem kỹ)' : ''}` : ''}</span></li>`)}</ul>` : html`<p class="muted">Không có bài nào đang chờ.</p>`}</section>
+          ${waiting.length ? html`<ul class="lines">${waiting.map((a) => html`<li data-flip="${a.id}"><button class="link" data-act="review" data-id="${a.id}">${taskOf.get(a.taskId)?.title}</button><span>${fullName(studentOf.get(a.mssv))}, nộp ${fmtShort(TT.today(new Date(a.submittedAt)))}${TT.aiGrade(a) ? html`, AI: <strong>${fmtNum(TT.aiGrade(a).score)}</strong>${TT.aiGrade(a).warning ? ' (cần xem kỹ)' : ''}` : ''}</span></li>`)}</ul>` : html`<p class="muted">Không có bài nào đang chờ.</p>`}</section>
         <section><h2>Hơn 7 ngày chưa ghi nhật ký (${quiet.length})</h2>
           ${quiet.length ? html`<ul class="lines">${quiet.map((r) => html`<li>${nameLink(r.student)}<span>${r.lastLog ? 'Lần cuối ' + fmtDate(r.lastLog) : 'Chưa ghi lần nào'}</span></li>`)}</ul>` : html`<p class="muted">Không có bạn nào.</p>`}</section>
       </div>`;
@@ -94,7 +94,7 @@
       ${TT.store.resetPassword ? html`<p><button type="button" data-act="reset-pass" data-id="${s.mssv}">Cấp lại mật khẩu</button></p>` : ''}`;
   }
 
-  const logList = (logs, own) => html`<ol class="logs">${logs.map((l) => html`<li><time>${fmtDate(l.date)}</time><span class="muted">${fmtNum(l.hours)} giờ</span>
+  const logList = (logs, own) => html`<ol class="logs">${logs.map((l) => html`<li data-flip="${l.id}"><time>${fmtDate(l.date)}</time><span class="muted">${fmtNum(l.hours)} giờ</span>
     <p class="pre">${l.content}</p>${l.issue ? html`<p class="pre issue">Vướng mắc: ${l.issue}</p>` : ''}${own ? html`<button class="link quiet" data-act="log-delete" data-id="${l.id}">Xóa</button>` : ''}</li>`)}</ol>`;
 
   /* ---------- Công việc ---------- */
@@ -130,16 +130,16 @@
   function reviewForm(a, task, student) {
     const ai = TT.aiGrade(a);
     const status = ai ? (ai.score >= 5 ? 'done' : 'revise') : a.status === 'submitted' ? 'done' : a.status;
-    return html`
+    return html`<div class="review"><div>
       <p><strong>${fullName(student)}</strong> <span class="muted">${student.mssv}, ${student.class}</span></p>
       <dl class="info"><div><dt>Hạn nộp</dt><dd>${due(task, a)}</dd></div><div><dt>Trạng thái</dt><dd>${chip(a.status)}</dd></div></dl>
       ${task.desc ? html`<p class="pre muted">${task.desc}</p>` : ''}
       <h3>Bài nộp</h3>
       ${a.result || a.link ? html`<div class="work">${TT.reportViews.show(a, task)}${link(a.link)}</div>` : html`<p class="muted">Bạn này chưa nộp gì.</p>`}
-      ${ai ? TT.reportViews.grade(ai) : ''}
-      <div class="grid2"><label>Kết luận<select name="status">${options(STATUS, status)}</select></label>
-      <label>Điểm (0 đến 10)<input name="score" inputmode="decimal" value="${ai ? ai.score : a.score ?? ''}"></label></div>
-      <label>Nhận xét cho sinh viên<textarea name="feedback" rows="3">${ai ? ai.feedback : a.feedback}</textarea></label>`;
+      </div><div class="grading">${ai ? TT.reportViews.grade(ai) : ''}
+      <label>Kết luận<select name="status">${options(STATUS, status)}</select></label>
+      <div class="marks"><div><label>Điểm<input name="score" inputmode="decimal" autocomplete="off" aria-description="Từ 0 đến 10" value="${ai ? ai.score : a.score ?? ''}"></label></div>
+      <div><label>Lời phê<textarea name="feedback" rows="5">${ai ? ai.feedback : a.feedback}</textarea></label></div></div></div></div>`;
   }
 
   /* ---------- Kết quả ---------- */
@@ -159,6 +159,7 @@
   }
 
   /* ---------- Thống kê ---------- */
+  const figure = (n, digits = 0, unit = '') => (TT.hasScore(n) ? html`<dd data-count="${n}" data-digits="${digits}" data-unit="${unit}">${fmtNum(n, digits)}${unit}</dd>` : html`<dd>–</dd>`);
   function statistics(data, state) {
     const st = TT.batchStats(data);
     const grades = TT.GRADES.map(([, label]) => ({ label, value: st.rows.filter((r) => r.grade === label).length }));
@@ -171,7 +172,7 @@
     const by = (key) => charts.bars(TT.groupCount(data.students, key), { unit: ' bạn' });
     return html`
       <header class="page-head"><div><h1>Thống kê</h1><p>${data.batch.name}</p></div></header>
-      <dl class="figures"><div><dt>Sinh viên</dt><dd>${data.students.length}</dd></div><div><dt>Lượt việc hoàn thành</dt><dd>${st.donePct}%</dd></div><div><dt>Đang quá hạn</dt><dd>${st.overdue}</dd></div><div><dt>Tổng giờ làm</dt><dd>${fmtNum(st.hours, 0)}</dd></div><div><dt>Điểm trung bình</dt><dd>${fmtNum(st.average, 2) || '–'}</dd></div></dl>
+      <dl class="figures"><div><dt>Sinh viên</dt>${figure(data.students.length)}</div><div><dt>Lượt việc hoàn thành</dt>${figure(st.donePct, 0, '%')}</div><div><dt>Đang quá hạn</dt>${figure(st.overdue)}</div><div><dt>Tổng giờ làm</dt>${figure(st.hours)}</div><div><dt>Điểm trung bình</dt>${figure(st.average, 2)}</div></dl>
       <section class="block"><h2>Tiến độ từng sinh viên</h2>${st.total ? charts.stacked(st.rows.map((r) => ({ label: fullName(r.student), count: r.count, total: r.total }))) : html`<p class="muted">Chưa giao việc nào.</p>`}</section>
       ${roleRows.length ? html`<section class="block"><h2>Tiến độ theo vai trò</h2>${charts.stacked(roleRows)}</section>` : ''}
       <div class="two">

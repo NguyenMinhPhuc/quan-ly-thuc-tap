@@ -62,13 +62,16 @@
     if (isAdmin() && (r === 'dot' || !state.data)) view = TT.admin.batches(state);
     else if (!state.data) view = TT.ui.empty('Bạn chưa có trong đợt thực tập nào', 'Hãy báo giảng viên phụ trách kiểm tra lại danh sách và email của bạn.');
     else view = area().views[r](state.data, state);
+    const was = TT.motion.capture(root, `${r} ${state.batchId}`);
+    document.title = `${area().nav.find(([k]) => k === r)[1]} | Sổ thực tập`;
     put(html`
       <aside><p class="brand">Sổ thực tập</p>
         ${state.batches.length ? html`<label class="batch">Đợt<select data-batch-select>${state.batches.map((b) => html`<option value="${b.id}" ${b.id === state.batchId ? html`selected` : ''}>${b.name}</option>`)}</select></label>` : ''}
-        <nav>${area().nav.map(([k, label]) => html`<a href="#/${k}" ${k === r ? html`aria-current="page"` : ''}>${label}</a>`)}</nav>
-        <div class="who"><strong>${state.user.name}</strong><span>${isAdmin() ? 'Admin' : 'Sinh viên'}</span>
-        <button class="link" data-act="password">Đổi mật khẩu</button><button class="link" data-act="logout">Đăng xuất</button></div></aside>
+        <nav>${area().nav.map(([k, label]) => html`<a href="#/${k}" ${k === r ? html`aria-current="page"` : ''}><span>${label}</span>${k === r ? html`<i></i>` : ''}</a>`)}</nav>
+        <button class="who-open" popovertarget="who"><span><strong>${state.user.name}</strong><small>${isAdmin() ? 'Admin' : 'Sinh viên'}</small></span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
+        <div class="who" id="who" popover><button data-act="password">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div></aside>
       <main id="main" tabindex="-1">${store.kind === 'local' ? html`<p class="notice">Chế độ dùng thử: dữ liệu chỉ nằm trong trình duyệt này, máy khác không thấy.</p>` : ''}${view}</main>`);
+    TT.motion.play(root, was);
   }
 
   /* ---------- Đăng nhập ---------- */
@@ -224,6 +227,11 @@
   }
 
   const actions = {
+    'to-waiting'() {
+      const box = document.getElementById('cho-duyet');
+      box.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      box.focus({ preventScroll: true });
+    },
     async logout() { await store.logout(); state.user = null; state.data = null; state.batchId = ''; await start(); },
     'password-link'() {
       const typed = root.querySelector('[name=username]').value;
@@ -236,6 +244,7 @@
     'have-link'() { askLink(); },
     async 'back-login'() { await start(); },
     password() {
+      document.getElementById('who')?.hidePopover();
       dialog({
         title: 'Đổi mật khẩu', submit: 'Đổi mật khẩu',
         body: html`<label>Mật khẩu hiện tại<input name="old" type="password" autocomplete="current-password"></label><label>Mật khẩu mới (ít nhất 8 ký tự)<input name="next" type="password" autocomplete="new-password"></label>`,
@@ -294,7 +303,17 @@
     async 'role-toggle'(el) {
       const s = find('students', el.dataset.id);
       const has = (s.roles || []).includes(el.dataset.role);
-      await store.saveStudent(s.id, { roles: has ? s.roles.filter((r) => r !== el.dataset.role) : [...(s.roles || []), el.dataset.role] });
+      const before = s.roles;
+      // Đổi ngay khi bấm rồi mới lưu, nên bấm nhanh nhiều ô vẫn đúng; lưu hỏng thì vẽ lại theo dữ liệu cũ
+      s.roles = has ? s.roles.filter((r) => r !== el.dataset.role) : [...(s.roles || []), el.dataset.role];
+      el.dataset.val = String(!has);
+      el.setAttribute('aria-pressed', String(!has));
+      el.classList.toggle('role-on', !has);
+      el.firstElementChild.textContent = has ? '' : '✓';
+      TT.motion.pop(el);
+      try {
+        await store.saveStudent(s.id, { roles: s.roles });
+      } catch (e) { s.roles = before; draw(); throw e; }
       await refresh();
       root.querySelector(`[data-act=role-toggle][data-id="${CSS.escape(s.id)}"][data-role="${CSS.escape(el.dataset.role)}"]`)?.focus();
     },
@@ -317,7 +336,7 @@
       const a = find('assignments', el.dataset.id);
       const task = find('tasks', a.taskId);
       dialog({
-        title: task.title, submit: 'Lưu đánh giá', body: TT.admin.reviewForm(a, task, state.data.students.find((s) => s.mssv === a.mssv)),
+        title: task.title, wide: true, submit: 'Lưu đánh giá', body: TT.admin.reviewForm(a, task, state.data.students.find((s) => s.mssv === a.mssv)),
         async onSubmit(f) { await store.reviewWork(a.id, Object.fromEntries(f)); await refresh(); toast('Đã lưu đánh giá'); },
       });
     },
@@ -326,7 +345,7 @@
       const list = state.data.assignments.filter(TT.canApprove);
       dialog({
         title: 'Duyệt điểm AI', submit: `Duyệt ${list.length} bài`,
-        body: html`<p>Các bài này thành hoàn thành với điểm và nhận xét của AI. Bài dưới 5 điểm hoặc có cảnh báo không nằm trong danh sách.</p>
+        body: html`<p>Các bài này thành hoàn thành với điểm và lời phê của AI. Bài dưới 5 điểm hoặc có cảnh báo không nằm trong danh sách.</p>
           <ul class="lines">${list.map((a) => html`<li><span>${find('tasks', a.taskId).title}</span><span>${fullName(state.data.students.find((s) => s.mssv === a.mssv))}, <strong>${TT.fmtNum(a.ai.score)}</strong></span></li>`)}</ul>`,
         async onSubmit() {
           for (const a of list) await store.reviewWork(a.id, { status: 'done', score: a.ai.score, feedback: a.ai.feedback });
@@ -392,9 +411,9 @@
     e.preventDefault();
     root.querySelector('[data-drop]')?.classList.remove('over');
     const file = e.dataTransfer.files[0];
-    if (file && state.user?.role === 'admin' && !document.querySelector('dialog')) guard(() => importFile(file));
+    if (file && state.user?.role === 'admin' && !document.querySelector('dialog[open]')) guard(() => importFile(file));
   });
-  window.addEventListener('hashchange', () => { if (state.user && !state.user.mustChange) { state.q = ''; guard(refresh).then(() => { document.getElementById('main')?.focus({ preventScroll: true }); window.scrollTo(0, 0); }); } });
+  window.addEventListener('hashchange', () => { if (state.user && !state.user.mustChange) { state.q = ''; TT.motion.select(root, route()); root.querySelector('main')?.setAttribute('aria-busy', 'true'); guard(refresh).then(() => { document.getElementById('main')?.focus({ preventScroll: true }); document.getElementById('main')?.removeAttribute('aria-busy'); window.scrollTo(0, 0); }); } });
 
   (async () => {
     try {
