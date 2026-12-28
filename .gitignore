@@ -155,3 +155,10 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Dữ liệu thật của sinh viên: không bao giờ đưa lên GitHub
+*.xlsx
+*.xls
+*.csv
+sao-luu-*.json
+!mau/danh-sach-mau.xlsx
