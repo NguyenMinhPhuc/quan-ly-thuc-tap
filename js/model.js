@@ -102,6 +102,7 @@
       for (const k of ['status', 'finalNote', 'email', 'phone', 'company', 'contact']) if (k in patch) out[k] = text(patch[k]);
       if ('status' in out && !(out.status in ENROL)) check.fail('Tình trạng không hợp lệ.');
       if ('email' in out) out.email = out.email.toLowerCase();
+      if (Array.isArray(patch.roles)) out.roles = [...new Set(patch.roles.map(String))];
       if ('finalScore' in patch) out.finalScore = check.score(patch.finalScore);
       return out;
     },

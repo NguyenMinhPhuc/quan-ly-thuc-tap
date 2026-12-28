@@ -168,15 +168,17 @@
         };
       },
       async saveBatch({ id, ...input }) { await T('batches').doc(id).update(check.batch(input)); },
+      async saveTeam(batchId, input) { await T('batches').doc(batchId).update(check.team(input)); },
       async deleteBatch(id) {
         const ops = [];
         for (const table of ['logs', 'assignments', 'tasks', 'students']) for (const r of await inBatch(table, id)) ops.push(['delete', table, r.id]);
         await commit([...ops, ['delete', 'batches', id]]);
       },
 
-      async importRoster({ batchId, ...input }, roster) {
+      async importRoster({ batchId, team, ...input }, roster) {
         const id = batchId || uid();
-        const ops = batchId ? [] : [['set', 'batches', id, { ...check.batch(input), createdAt: now() }]];
+        const ops = batchId ? [] : [['set', 'batches', id, { ...check.batch(input), ...(team || {}), createdAt: now() }]];
+        if (batchId && team) ops.push(['update', 'batches', id, team]);
         const old = new Map((batchId ? await inBatch('students', id) : []).map((s) => [s.mssv, s]));
         const moved = new Map();
         for (const s of roster) {
@@ -210,9 +212,20 @@
           inBatch('students', task.batchId), inBatch('assignments', task.batchId), given ? T('tasks').doc(id).get() : null,
         ]);
         const current = all.filter((a) => a.taskId === id);
-        const ops = [['set', 'tasks', id, { ...task, createdAt: before?.data()?.createdAt || now() }]];
+        const ops = [['set', 'tasks', id, { createdAt: now(), ...before?.data(), ...task }]];
         for (const a of current) if (!chosen.has(a.mssv)) ops.push(['delete', 'assignments', a.id]);
         for (const { id: key, ...a } of TT.newAssignments([{ ...task, id }], students.filter((s) => chosen.has(s.mssv)), current)) ops.push(['set', 'assignments', key, a]);
+        await commit(ops);
+      },
+      async saveTasks(list) {
+        const ops = [];
+        const students = await inBatch('students', list[0][0].batchId);
+        for (const [input, mssvs] of list) {
+          const task = check.task(input, mssvs);
+          const id = uid();
+          ops.push(['set', 'tasks', id, { ...task, createdAt: now() }]);
+          for (const { id: key, ...a } of TT.newAssignments([{ ...task, id }], students.filter((s) => mssvs.includes(s.mssv)), [])) ops.push(['set', 'assignments', key, a]);
+        }
         await commit(ops);
       },
       async deleteTask(id) {

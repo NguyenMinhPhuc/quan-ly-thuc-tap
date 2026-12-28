@@ -45,6 +45,14 @@ Tải lại file vào đợt đã có sẽ cập nhật thông tin và thêm b�
 
 > **Repo này công khai.** Không commit file danh sách thật, file kết quả hay file sao lưu. `.gitignore` đã chặn `.xlsx`, `.csv` và `sao-luu-*.json`.
 
+## Vai trò và tách việc
+
+1. Mục **Vai trò**: bấm vào ô để gán vai trò cho từng bạn. Nếu file danh sách có cột **Vai trò** (nhiều vai trò cách nhau bằng dấu phẩy) thì công cụ gán sẵn.
+2. **Mẫu tách việc** ở cùng trang: danh sách các bước, vai trò phụ trách, giai đoạn và hệ số. Các bước cùng giai đoạn làm song song.
+3. Bấm **Tách việc theo vai trò**, nhập tên công việc lớn và hạn chung. Công cụ chia hạn theo giai đoạn và chọn người đang ít việc nhất trong mỗi vai trò. Admin xem lại, sửa nếu cần rồi giao một lượt.
+
+Vai trò và mẫu lưu theo từng đợt; đợt mới lấy lại từ đợt gần nhất.
+
 ## Cách tính
 
 - Điểm trung bình = tổng (điểm × hệ số) / tổng hệ số, chỉ tính việc đã hoàn thành và có điểm.
@@ -57,6 +65,7 @@ Tải lại file vào đợt đã có sẽ cập nhật thông tin và thêm b�
 |---|---|
 | `js/xlsx.js`, `js/roster.js` | Đọc file và nhận diện danh sách |
 | `js/model.js` | Trạng thái, điểm, tổng hợp, kiểm tra dữ liệu nhập |
+| `js/team.js`, `js/views-team.js` | Vai trò, mẫu và cách tách việc |
 | `js/store-local.js`, `js/store-firebase.js` | Hai nơi lưu, cùng một bộ hàm |
 | `js/views-admin.js`, `js/views-student.js`, `js/charts.js`, `js/ui.js` | Giao diện |
 | `js/app.js` | Điều phối |

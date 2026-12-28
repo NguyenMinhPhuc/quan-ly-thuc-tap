@@ -4,7 +4,7 @@
   const { html, fullName } = TT;
   const { dialog, toast } = TT.ui;
   const root = document.getElementById('app');
-  const state = { user: null, batches: [], batchId: '', data: null, q: '', compare: null };
+  const state = { user: null, batches: [], batchId: '', data: null, q: '', job: '', compare: null };
   let store;
 
   const isAdmin = () => state.user.role === 'admin';
@@ -110,7 +110,11 @@
       title: batch ? 'Cập nhật danh sách' : 'Tạo đợt thực tập', wide: true, submit: batch ? 'Cập nhật' : 'Tạo đợt',
       body: TT.admin.importForm(roster, batch),
       async onSubmit(f) {
-        done = await store.importRoster({ batchId, name: f.get('name'), start: f.get('start'), end: f.get('end') }, roster.students);
+        const from = batch || state.batches[0]; // đợt mới dùng lại vai trò và mẫu của đợt gần nhất
+        const { students, roles } = TT.applyRosterRoles(roster.students, from);
+        const base = TT.team(from);
+        const team = batch ? (roles && { roles }) : { roles: roles || base.roles, templates: base.templates };
+        done = await store.importRoster({ batchId, team, name: f.get('name'), start: f.get('start'), end: f.get('end') }, students);
         state.batchId = done.batchId;
         state.q = '';
         go('sinh-vien');
@@ -158,6 +162,36 @@
         await refresh();
         toast(task.id ? 'Đã lưu thay đổi' : 'Đã giao việc');
       },
+    });
+  }
+
+  const saveTeam = async (team) => { await store.saveTeam(state.batchId, team); await refresh(); };
+  /** Hộp thoại sửa một mục trong danh sách vai trò hoặc mẫu, kèm nút xóa khi mục đã có. */
+  function editDialog({ id, title, submit, body, wide, onOpen, save, remove }) {
+    const el = dialog({
+      title, submit, wide, onOpen,
+      body: html`${body}${id ? html`<p class="actions"><button type="button" class="link quiet" data-delete>Xóa</button></p>` : ''}`,
+      async onSubmit(f, form) { await save(f, form); toast('Đã lưu'); },
+    });
+    el.querySelector('[data-delete]')?.addEventListener('click', () => { el.close(); remove(); });
+  }
+  function roleDialog(id) {
+    const team = TT.team(state.data.batch);
+    const role = team.roles.find((r) => r.id === id) || { id: TT.uid(), name: '' };
+    editDialog({
+      id, title: id ? 'Sửa vai trò' : 'Thêm vai trò', submit: 'Lưu vai trò', body: html`<label>Tên vai trò<input name="name" value="${role.name}" autofocus></label>`,
+      save: (f) => { const next = { ...role, name: f.get('name') }; return saveTeam({ ...team, roles: id ? team.roles.map((r) => (r.id === id ? next : r)) : [...team.roles, next] }); },
+      remove: () => confirmBox('Xóa vai trò', `Xóa "${role.name}". Các bước trong mẫu dùng vai trò này sẽ cần chọn lại; việc đã giao không đổi.`, 'Xóa vai trò', () => saveTeam({ ...team, roles: team.roles.filter((r) => r.id !== id) })),
+    });
+  }
+  function templateDialog(id) {
+    const team = TT.team(state.data.batch);
+    const tpl = team.templates.find((t) => t.id === id) || { id: TT.uid(), name: '', steps: [{ title: '', role: '', phase: 1, weight: 1, who: 'one', desc: '' }] };
+    editDialog({
+      id, title: id ? 'Sửa mẫu tách việc' : 'Thêm mẫu tách việc', submit: 'Lưu mẫu', wide: true, body: TT.teamViews.templateForm(tpl, team.roles),
+      onOpen: (el) => TT.teamViews.wireTemplate(el, team.roles),
+      save: (f, form) => { const next = TT.teamViews.readTemplate(form, tpl.id); return saveTeam({ ...team, templates: id ? team.templates.map((t) => (t.id === id ? next : t)) : [...team.templates, next] }); },
+      remove: () => confirmBox('Xóa mẫu', `Xóa mẫu "${tpl.name}". Việc đã giao không đổi.`, 'Xóa mẫu', () => saveTeam({ ...team, templates: team.templates.filter((t) => t.id !== id) })),
     });
   }
 
@@ -217,6 +251,29 @@
       });
     },
 
+    split() {
+      dialog({
+        title: 'Tách việc theo vai trò', wide: true, submit: 'Giao các việc này', body: TT.teamViews.splitForm(state.data),
+        onOpen: (el) => TT.teamViews.wireSplit(el, state.data),
+        async onSubmit(f, form) {
+          const list = TT.teamViews.readSplit(form, state.data);
+          await store.saveTasks(list);
+          await refresh();
+          toast(`Đã giao ${list.length} việc`);
+        },
+      });
+    },
+    async 'role-toggle'(el) {
+      const s = find('students', el.dataset.id);
+      const has = (s.roles || []).includes(el.dataset.role);
+      await store.saveStudent(s.id, { roles: has ? s.roles.filter((r) => r !== el.dataset.role) : [...(s.roles || []), el.dataset.role] });
+      await refresh();
+      root.querySelector(`[data-act=role-toggle][data-id="${CSS.escape(s.id)}"][data-role="${CSS.escape(el.dataset.role)}"]`)?.focus();
+    },
+    'role-new'() { roleDialog(); },
+    'role-edit'(el) { roleDialog(el.dataset.id); },
+    'template-new'() { templateDialog(); },
+    'template-edit'(el) { templateDialog(el.dataset.id); },
     'task-new'() { taskDialog({ title: '', desc: '', due: '', weight: 1 }); },
     'task-edit'(el) { taskDialog(find('tasks', el.dataset.id)); },
     'task-delete'(el) {
@@ -268,7 +325,8 @@
     try { await forms[name](new FormData(e.target)); } catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
   });
   document.addEventListener('change', (e) => {
-    if (e.target.matches('[data-batch-select]')) { state.batchId = e.target.value; state.q = ''; guard(refresh); }
+    if (e.target.matches('[data-batch-select]')) { state.batchId = e.target.value; state.q = ''; state.job = ''; guard(refresh); }
+    if (e.target.matches('[data-job]')) { state.job = e.target.value; draw(); }
     if (e.target.matches('[data-file]') && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; guard(() => importFile(f)); }
   });
   document.addEventListener('input', (e) => {

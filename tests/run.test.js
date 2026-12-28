@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 globalThis.window = globalThis;
-for (const f of ['util', 'xlsx', 'roster', 'model']) {
+for (const f of ['util', 'xlsx', 'roster', 'model', 'team']) {
   (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'));
 }
 const TT = globalThis.TT;
@@ -85,4 +85,35 @@ test('lấy mã từ liên kết đặt mật khẩu, kể cả khi thiếu apiK
   assert.deepEqual(TT.actionCode('https://www.google.com/url?q=' + encodeURIComponent(link)), want);
   assert.deepEqual(TT.actionCode('?' + link.split('?')[1]), want);
   assert.deepEqual(TT.actionCode('https://example.com'), { mode: '', code: '' });
+});
+
+test('tách việc theo vai trò: chọn người ít việc nhất, chia hạn theo giai đoạn', () => {
+  const st = (mssv, roles, status = 'active') => ({ mssv, roles, status, firstName: mssv, lastName: '' });
+  const data = {
+    students: [st('A', ['fe']), st('B', ['fe', 'qa']), st('C', ['lead']), st('D', ['lead'], 'stopped')],
+    tasks: [{ id: 'old', weight: 3 }], assignments: [{ taskId: 'old', mssv: 'A', status: 'doing' }],
+  };
+  const s = (role, phase, who = 'one', weight = 1) => ({ title: role, role, phase, who, weight, desc: '' });
+  const out = TT.splitJob({ start: '2027-01-01', due: '2027-01-11', template: { steps: [s('lead', 1), s('fe', 1), s('fe', 1, 'one', 5), s('fe', 1), s('qa', 2), s('fe', 2, 'all'), s('ba', 2)] } }, data);
+  assert.deepEqual(out.map((x) => x.mssvs), [['C'], ['B'], ['B'], ['A'], ['B'], ['A', 'B'], []]);
+  assert.deepEqual(out.map((x) => x.due), ['2027-01-06', '2027-01-06', '2027-01-06', '2027-01-06', '2027-01-11', '2027-01-11', '2027-01-11']);
+});
+
+test('cột vai trò trong file: khớp tên không dấu, thêm vai trò lạ, không có cột thì giữ nguyên', () => {
+  const r = TT.parseRoster(sheet([['MSSV', 'Họ và tên', 'Vai trò'], ['001', 'A B', 'kiem thu, Quay phim'], ['002', 'C D', '']]));
+  const out = TT.applyRosterRoles(r.students, null);
+  assert.equal(out.students[0].roles[0], 'tester');
+  assert.equal(out.roles.find((x) => x.id === out.students[0].roles[1]).name, 'Quay phim');
+  assert.deepEqual(out.students[1].roles, []);
+  const none = TT.applyRosterRoles([{ mssv: '1' }], null);
+  assert.equal('roles' in none.students[0], false);
+  assert.equal(none.roles, null);
+});
+
+test('kiểm tra vai trò và mẫu; bộ mặc định hợp lệ', () => {
+  TT.check.team({ roles: TT.ROLES, templates: TT.TEMPLATES });
+  const ids = new Set(TT.ROLES.map((r) => r.id));
+  assert.ok(TT.TEMPLATES.every((t) => t.steps.every((s) => ids.has(s.role))));
+  assert.throws(() => TT.check.team({ roles: [{ id: 'a', name: 'X' }, { id: 'b', name: 'x' }], templates: [] }), /trùng/);
+  assert.throws(() => TT.check.team({ roles: [], templates: [{ id: 't', name: 'T', steps: [] }] }), /ít nhất một bước/);
 });

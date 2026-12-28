@@ -122,6 +122,12 @@
       const fields = check.batch(input);
       write('batches', read('batches').map((b) => (b.id === id ? { ...b, ...fields } : b)));
     },
+    /** Lưu danh sách vai trò và mẫu tách việc của đợt. */
+    async saveTeam(batchId, input) {
+      need('admin');
+      const fields = check.team(input);
+      write('batches', read('batches').map((b) => (b.id === batchId ? { ...b, ...fields } : b)));
+    },
     async deleteBatch(id) {
       need('admin');
       for (const t of ['students', 'tasks', 'assignments', 'logs']) write(t, read(t).filter((x) => x.batchId !== id));
@@ -131,7 +137,7 @@
     },
 
     /** Tạo đợt mới, hoặc cập nhật đợt đã có (giữ nguyên việc, điểm, nhật ký). */
-    async importRoster({ batchId, ...input }, roster) {
+    async importRoster({ batchId, team, ...input }, roster) {
       need('admin');
       const fields = batchId ? null : check.batch(input);
       const id = batchId || uid();
@@ -154,7 +160,8 @@
         status: 'active', finalScore: null, finalNote: '', ...old.get(s.mssv), ...s, id: `${id}_${s.mssv}`, batchId: id,
       }));
       const missing = [...old.values()].filter((s) => !incoming.has(s.mssv));
-      if (!batchId) write('batches', [...read('batches'), { id, ...fields, createdAt: now() }]);
+      if (!batchId) write('batches', [...read('batches'), { id, ...fields, ...(team || {}), createdAt: now() }]);
+      else if (team) write('batches', read('batches').map((b) => (b.id === id ? { ...b, ...team } : b)));
       write('students', [...students.filter((s) => s.batchId !== id), ...missing, ...merged]);
       write('users', [...read('users'), ...newUsers]);
       const added = roster.filter((s) => !old.has(s.mssv));
@@ -180,6 +187,12 @@
       const students = read('students').filter((s) => s.batchId === row.batchId && chosen.has(s.mssv));
       const kept = read('assignments').filter((a) => a.taskId !== row.id || chosen.has(a.mssv));
       write('assignments', [...kept, ...TT.newAssignments([row], students, kept)]);
+    },
+    /** Giao nhiều việc một lượt: list = [[task, mssvs], ...] */
+    async saveTasks(list) {
+      need('admin');
+      list.forEach(([task, mssvs]) => check.task(task, mssvs));
+      for (const [task, mssvs] of list) await store.saveTask(task, mssvs);
     },
     async deleteTask(id) {
       need('admin');
