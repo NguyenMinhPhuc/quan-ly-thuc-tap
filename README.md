@@ -7,12 +7,12 @@ Công cụ quản lý thực tập nhiều đợt, viết bằng HTML, CSS và J
 
 ## Hai chế độ lưu dữ liệu
 
-| | Dùng thử (mặc định) | Firebase |
+| | Dùng thử | Firebase (đang dùng) |
 |---|---|---|
 | Dữ liệu nằm ở | Trình duyệt đang mở | Máy chủ Firebase |
 | Sinh viên đăng nhập từ máy của mình | Không | Có |
 | Đăng nhập bằng | MSSV và mật khẩu được cấp | Email và mật khẩu tự đặt |
-| Bật bằng cách | Không cần làm gì | Điền `js/config.js` |
+| Bật bằng cách | Đặt `TT_FIREBASE = null` trong `js/config.js` | Điền cấu hình trong `js/config.js` |
 
 Để dùng thật trên GitHub Pages cần chế độ Firebase. Dữ liệu ở chế độ dùng thử không tự chuyển sang Firebase.
 
@@ -22,7 +22,7 @@ Vào **Settings > Pages** của repo, chọn **Deploy from a branch**, nhánh `m
 
 ## Firebase
 
-Project: `winged-will-109709`, dùng Authentication (Email/Password) và Cloud Firestore. `firebase.json` khai báo cả hai, nên triển khai bằng lệnh:
+Project trên Firebase Console có tên "Firebase app", mã `studio-320185908-eb66c`, dùng Authentication (Email/Password) và Cloud Firestore. `firebase.json` khai báo cả hai, nên triển khai bằng lệnh:
 
 ```bash
 npx -y firebase-tools@latest login
