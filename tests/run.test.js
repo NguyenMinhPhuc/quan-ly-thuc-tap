@@ -145,3 +145,23 @@ test('việc AI đề xuất được làm sạch; việc có báo cáo phải c
   assert.throws(() => TT.cleanSteps({}, TT.ROLES), /chưa tách được/);
   assert.throws(() => TT.check.task({ title: 'x', weight: 1, due: '', report: TT.DEFAULT_REPORT }, ['1']), /hạn nộp/);
 });
+
+test('thư viện mẫu viết báo: thêm vào đợt mà không sửa phần đang có', () => {
+  const [item] = TT.LIBRARY;
+  const mine = { roles: [{ id: 'x1', name: 'tổng quan tài liệu' }, { id: 'method', name: 'Vai trò khác' }], templates: [{ id: 't', name: 'Mẫu của tôi', steps: [] }] };
+  const out = TT.addFromLibrary(item, mine);
+  assert.deepEqual(out.roles.slice(0, 2), mine.roles);
+  assert.equal(out.templates[0], mine.templates[0]);
+  assert.equal(out.roles.length, 6);
+  const ids = new Set([...out.roles.map((r) => r.id), TT.ALL]);
+  assert.equal(ids.size, 7);
+  assert.ok(out.templates[1].steps.every((s) => ids.has(s.role)));
+  assert.equal(out.templates[1].steps.find((s) => s.title.startsWith('Tìm')).role, 'x1');
+  const saved = TT.check.team({ roles: out.roles, templates: [out.templates[1]] });
+  for (const s of saved.templates[0].steps) assert.equal(s.report.reduce((n, r) => n + r.points, 0), 10, s.title);
+  assert.equal(TT.missingTemplates(null).length, 1);
+  assert.equal(TT.missingTemplates(saved).length, 0);
+  const data = { students: [{ mssv: 'A', status: 'active' }, { mssv: 'B', status: 'active' }, { mssv: 'C', status: 'stopped' }], tasks: [], assignments: [] };
+  const all = TT.splitJob({ start: '2027-01-01', due: '2027-03-01', template: saved.templates[0] }, data).find((s) => s.role === TT.ALL);
+  assert.deepEqual(all.mssvs, ['A', 'B']);
+});

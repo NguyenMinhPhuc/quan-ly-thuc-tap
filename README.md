@@ -51,6 +51,8 @@ Tải lại file vào đợt đã có sẽ cập nhật thông tin và thêm b�
 2. **Mẫu tách việc** ở cùng trang: danh sách các bước, vai trò phụ trách, giai đoạn và hệ số. Các bước cùng giai đoạn làm song song.
 3. Bấm **Tách việc theo vai trò**, nhập tên công việc lớn và hạn chung. Công cụ chia hạn theo giai đoạn và chọn người đang ít việc nhất trong mỗi vai trò. Admin xem lại, sửa nếu cần rồi giao một lượt.
 
+Mẫu **Nghiên cứu và viết báo** nằm trong thư viện: bấm **Thêm mẫu "Nghiên cứu và viết báo"** ở trang Vai trò để đưa mẫu và năm vai trò của nó vào đợt, không sửa gì đang có. Việc của vai trò **Cả nhóm** giao cho mọi bạn đang thực tập. Thêm mẫu vào thư viện ở `LIBRARY` trong `js/team.js`.
+
 Vai trò và mẫu lưu theo từng đợt; đợt mới lấy lại từ đợt gần nhất.
 
 ## AI tách việc và chấm báo cáo

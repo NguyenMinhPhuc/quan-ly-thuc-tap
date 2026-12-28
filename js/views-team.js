@@ -3,11 +3,12 @@
   'use strict';
   const { html, fullName, team } = TT;
 
-  const roleOptions = (roles, value) => html`<option value="">Chọn vai trò</option>${roles.map((r) => html`<option value="${r.id}" ${r.id === value ? html`selected` : ''}>${r.name}</option>`)}`;
+  const roleOptions = (roles, value) => html`<option value="">Chọn vai trò</option>${[...roles, { id: TT.ALL, name: 'Cả nhóm' }].map((r) => html`<option value="${r.id}" ${r.id === value ? html`selected` : ''}>${r.name}</option>`)}`;
 
   function page(data) {
     const { roles, templates } = team(data.batch);
-    const name = new Map(roles.map((r) => [r.id, r.name]));
+    const name = TT.roleLabels(data.batch);
+    const extra = TT.missingTemplates(data.batch);
     return html`
       <header class="page-head"><div><h1>Vai trò</h1><p>Bấm vào ô để gán vai trò. Một bạn có thể giữ nhiều vai trò.</p></div><button data-act="role-new">Thêm vai trò</button></header>
       <div class="sheet"><table class="matrix"><thead><tr><th scope="col">Sinh viên</th>${roles.map((r) => html`<th scope="col"><button class="link" data-act="role-edit" data-id="${r.id}">${r.name}</button><small>${TT.holders(data, r.id).length} bạn</small></th>`)}</tr></thead>
@@ -16,6 +17,7 @@
         return html`<td><button class="cell ${on ? 'role-on' : ''}" data-act="role-toggle" data-id="${s.id}" data-role="${r.id}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${fullName(s)}, ${r.name}">${on ? '✓' : ''}</button></td>`;
       })}</tr>`)}</tbody></table></div>
       <section class="block"><div class="page-head"><div><h2>Mẫu tách việc</h2><p>Mỗi mẫu là danh sách các bước và vai trò phụ trách.</p></div><button data-act="template-new">Thêm mẫu</button></div>
+      ${extra.map((l) => html`<p class="actions"><button data-act="template-add" data-id="${l.template.id}">Thêm mẫu "${l.template.name}"</button><span class="muted">Có sẵn ${l.template.steps.length} việc, kèm vai trò: ${l.roles.map((r) => r.name).join(', ')}.</span></p>`)}
       <div class="two">${templates.map((t) => html`<div class="tpl"><h3><button class="link" data-act="template-edit" data-id="${t.id}">${t.name}</button></h3><ol class="lines">${t.steps.map((s) => html`<li><span>${s.title}</span><span>${name.get(s.role) || 'Chưa chọn vai trò'}${s.who === 'all' ? ' (tất cả)' : ''}</span></li>`)}</ol></div>`)}</div></section>`;
   }
 
@@ -129,12 +131,14 @@
     <label class="narrow">Giai đoạn<input name="phase" type="number" min="1" step="1" value="${s.phase}"></label>
     <label class="narrow">Hệ số<input name="weight" type="number" min="0.5" step="0.5" value="${s.weight}"></label>
     <button type="button" class="link quiet" data-remove aria-label="Bỏ bước này">Bỏ</button>
-    <label class="full">Yêu cầu<input name="desc" value="${s.desc}" placeholder="Không bắt buộc"></label></li>`;
+    <label class="full">Yêu cầu<input name="desc" value="${s.desc}" placeholder="Không bắt buộc"></label>
+    <div class="full-row">${TT.reportViews.editor(s.report || TT.DEFAULT_REPORT)}</div></li>`;
   const templateForm = (t, roles) => html`<label>Tên mẫu<input name="name" value="${t.name}" autofocus></label>
     <p class="muted">Các bước cùng giai đoạn làm song song và chung hạn nộp.</p>
     <ol class="steps-edit" data-rows>${t.steps.map((s) => stepRow(s, roles))}</ol><button type="button" data-add>Thêm bước</button>`;
   function wireTemplate(el, roles) {
     const rows = el.querySelector('[data-rows]');
+    TT.reportViews.wire(el);
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-remove]')) e.target.closest('li').remove();
       if (e.target.closest('[data-add]')) {
@@ -145,7 +149,10 @@
   }
   const readTemplate = (form, id) => ({
     id, name: form.querySelector('[name=name]').value,
-    steps: [...form.querySelectorAll('[data-rows] > li')].map((li) => Object.fromEntries(['title', 'role', 'who', 'phase', 'weight', 'desc'].map((n) => [n, li.querySelector(`[name=${n}]`).value]))),
+    steps: [...form.querySelectorAll('[data-rows] > li')].map((li) => ({
+      ...Object.fromEntries(['title', 'role', 'who', 'phase', 'weight', 'desc'].map((n) => [n, li.querySelector(`[name=${n}]`).value])),
+      report: TT.reportViews.read(li),
+    })),
   });
 
   TT.teamViews = { page, splitForm, wireSplit, readSplit, templateForm, wireTemplate, readTemplate };

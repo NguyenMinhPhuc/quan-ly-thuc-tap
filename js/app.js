@@ -300,6 +300,11 @@
     },
     'role-new'() { roleDialog(); },
     'role-edit'(el) { roleDialog(el.dataset.id); },
+    async 'template-add'(el) {
+      const item = TT.LIBRARY.find((l) => l.template.id === el.dataset.id);
+      await saveTeam(TT.addFromLibrary(item, TT.team(state.data.batch)));
+      toast(`Đã thêm mẫu "${item.template.name}"`);
+    },
     'template-new'() { templateDialog(); },
     'template-edit'(el) { templateDialog(el.dataset.id); },
     'task-new'() { taskDialog({ title: '', desc: '', due: '', weight: 1 }); },

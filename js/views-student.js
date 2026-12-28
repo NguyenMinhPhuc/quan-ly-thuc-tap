@@ -6,7 +6,7 @@
 
   function work(data) {
     const taskOf = new Map(data.tasks.map((t) => [t.id, t]));
-    const roleOf = new Map(TT.team(data.batch).roles.map((r) => [r.id, r.name]));
+    const roleOf = TT.roleLabels(data.batch);
     const order = { revise: 0, doing: 1, todo: 1, submitted: 2, done: 3 };
     const list = data.assignments.filter((a) => taskOf.has(a.taskId)).sort((a, b) =>
       order[a.status] - order[b.status] || (taskOf.get(a.taskId).due || '9').localeCompare(taskOf.get(b.taskId).due || '9'));

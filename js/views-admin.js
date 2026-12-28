@@ -100,7 +100,7 @@
   /* ---------- Công việc ---------- */
   function tasks(data) {
     const nameOf = new Map(data.students.map((s) => [s.mssv, fullName(s)]));
-    const roleOf = new Map(TT.team(data.batch).roles.map((r) => [r.id, r.name]));
+    const roleOf = TT.roleLabels(data.batch);
     return html`
       <header class="page-head"><div><h1>Công việc</h1><p>Hệ số quyết định mức ảnh hưởng của mỗi việc đến điểm trung bình.</p></div>${data.tasks.length ? newButtons() : ''}</header>
       ${data.tasks.length ? html`<div class="table-wrap"><table><thead><tr><th>Việc</th><th>Hạn nộp</th><th class="num">Hệ số</th><th>Giao cho</th><th class="num">Chờ duyệt</th><th class="num">Hoàn thành</th><th></th></tr></thead>
