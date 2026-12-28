@@ -7,12 +7,12 @@ Công cụ quản lý thực tập nhiều đợt, viết bằng HTML, CSS và J
 
 ## Hai chế độ lưu dữ liệu
 
-| | Dùng thử (mặc định) | Firebase |
+| | Dùng thử | Firebase (đang dùng) |
 |---|---|---|
 | Dữ liệu nằm ở | Trình duyệt đang mở | Máy chủ Firebase |
 | Sinh viên đăng nhập từ máy của mình | Không | Có |
-| Đăng nhập bằng | MSSV và mật khẩu được cấp | Google, hoặc email và mật khẩu tự đặt |
-| Bật bằng cách | Không cần làm gì | Điền `js/config.js` |
+| Đăng nhập bằng | MSSV và mật khẩu được cấp | Email và mật khẩu tự đặt |
+| Bật bằng cách | Đặt `TT_FIREBASE = null` trong `js/config.js` | Điền cấu hình trong `js/config.js` |
 
 Để dùng thật trên GitHub Pages cần chế độ Firebase. Dữ liệu ở chế độ dùng thử không tự chuyển sang Firebase.
 
@@ -20,16 +20,22 @@ Công cụ quản lý thực tập nhiều đợt, viết bằng HTML, CSS và J
 
 Vào **Settings > Pages** của repo, chọn **Deploy from a branch**, nhánh `main`, thư mục `/ (root)`, rồi bấm Save. Trang sẽ ở `https://nguyenminhphuc.github.io/quan-ly-thuc-tap/`.
 
-## Cài Firebase (làm một lần)
+## Firebase
 
-1. Vào [Firebase Console](https://console.firebase.google.com/), tạo một project (gói Spark miễn phí là đủ).
-2. **Authentication > Sign-in method**: bật **Google** và **Email/Password**.
-3. **Authentication > Settings > Authorized domains**: thêm `nguyenminhphuc.github.io`.
-4. **Firestore Database**: tạo database ở production mode. Mở tab **Rules**, dán toàn bộ nội dung file `firestore.rules`, bấm **Publish**.
-5. Cũng trong Firestore, tạo collection `admins`, thêm một document có **Document ID là email của bạn, viết thường**. Document không cần trường nào.
-6. **Project settings > Your apps**: thêm một Web app, chép các giá trị cấu hình vào `js/config.js` rồi push. Các giá trị này không phải mật khẩu; quyền truy cập do `firestore.rules` quyết định.
+Project trên Firebase Console có tên "Firebase app", mã `studio-320185908-eb66c`, dùng Authentication (Email/Password) và Cloud Firestore. `firebase.json` khai báo cả hai, nên triển khai bằng lệnh:
 
-Sinh viên đăng nhập bằng đúng email trong file danh sách. Bạn nào không dùng Google thì bấm "Lần đầu đăng nhập hoặc quên mật khẩu" để nhận liên kết đặt mật khẩu qua email.
+```bash
+npx -y firebase-tools@latest login
+npx -y firebase-tools@latest deploy --only auth,firestore:rules
+```
+
+Lệnh này thay toàn bộ quy tắc Firestore đang có của project. Nếu project còn dùng cho ứng dụng khác, hãy gộp quy tắc trước.
+
+**Đặt Admin (làm một lần):** trong Firebase Console, mở Firestore, tạo collection `admins`, thêm một document có Document ID là email của bạn, viết thường. Ứng dụng không cho ai tự thêm mình vào đây.
+
+**Đăng nhập lần đầu** (cả Admin và sinh viên): bấm "Lần đầu đăng nhập hoặc quên mật khẩu", nhập email, rồi đặt mật khẩu qua liên kết trong thư. Sinh viên phải dùng đúng email trong file danh sách. Email chưa xác minh thì không vào được, nên người khác không thể mạo danh.
+
+Cấu hình trong `js/config.js` không phải mật khẩu; quyền truy cập do `firestore.rules` quyết định.
 
 ## File danh sách
 
