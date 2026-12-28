@@ -17,11 +17,13 @@
   const put = (view) => { root.innerHTML = TT.render(view); };
 
   /* ---------- Tải dữ liệu và vẽ ---------- */
+  let loadedAt = 0;
   async function refresh() {
     state.batches = await store.listBatches();
     if (!state.batches.some((b) => b.id === state.batchId)) state.batchId = state.batches[0]?.id || '';
     state.data = state.batchId ? await store.loadBatch(state.batchId) : null;
     state.compare = null;
+    loadedAt = Date.now();
     if (isAdmin() && route() === 'thong-ke' && state.batches.length > 1) {
       state.compare = await Promise.all(state.batches.map(async (batch) => {
         const d = batch.id === state.batchId ? state.data : await store.loadBatch(batch.id);
@@ -31,6 +33,17 @@
     draw();
     if (isAdmin()) gradeWaiting();
   }
+
+  /* Quay lại trang sau ít nhất 5 phút thì tải dữ liệu mới, trừ khi đang gõ dở hoặc đang mở hộp thoại. */
+  const busy = () => document.querySelector('dialog[open]') || [...root.querySelectorAll('main input, main textarea')].some((i) => i.value !== i.defaultValue);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !state.user || state.user.mustChange || !state.data || Date.now() - loadedAt < 3e5 || busy()) return;
+    guard(refresh);
+  });
+
+  /* Thông báo mới tính từ lần mở danh sách gần nhất, nhớ riêng trên từng máy. */
+  const seenKey = () => `qltt.seen.${state.user.username}.${state.batchId}`;
+  const seenAt = () => localStorage.getItem(seenKey()) || '';
 
   /* AI chấm lần lượt các bài mới nộp khi Admin mở trang. Bài đã thử trong phiên này không tự chấm lại. */
   const tried = new Set();
@@ -64,8 +77,10 @@
     else view = area().views[r](state.data, state);
     const was = TT.motion.capture(root, `${r} ${state.batchId}`);
     document.title = `${area().nav.find(([k]) => k === r)[1]} | Sổ thực tập`;
+    const fresh = state.data ? TT.news(state.data, state.user.role).filter((n) => n.at > seenAt()).length : 0;
     put(html`
       <aside><p class="brand">Sổ thực tập</p>
+        ${state.data ? html`<button class="bell" data-act="news" aria-label="Thông báo${fresh ? `, ${fresh} mới` : ''}"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8.5a5 5 0 0 1 10 0c0 4 1.5 5 1.5 5h-13S5 12.5 5 8.5zM8.3 16.5a2 2 0 0 0 3.4 0"/></svg><span>Thông báo</span>${fresh ? html`<b data-key="news" data-val="${fresh}"><i>${fresh > 99 ? '99+' : fresh}</i></b>` : ''}</button>` : ''}
         ${state.batches.length ? html`<label class="batch">Đợt<select data-batch-select>${state.batches.map((b) => html`<option value="${b.id}" ${b.id === state.batchId ? html`selected` : ''}>${b.name}</option>`)}</select></label>` : ''}
         <nav>${area().nav.map(([k, label]) => html`<a href="#/${k}" ${k === r ? html`aria-current="page"` : ''}><span>${label}</span>${k === r ? html`<i></i>` : ''}</a>`)}</nav>
         <button class="who-open" popovertarget="who"><span><strong>${state.user.name}</strong><small>${isAdmin() ? 'Admin' : 'Sinh viên'}</small></span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
@@ -193,6 +208,22 @@
         await store.saveTask({ id: task.id, batchId: state.batchId, title: f.get('title'), desc: f.get('desc').trim(), due: f.get('due'), weight: f.get('weight'), forAll, report: TT.reportViews.read(form) }, mssvs);
         await refresh();
         toast(task.id ? 'Đã lưu thay đổi' : 'Đã giao việc');
+      },
+    });
+  }
+
+  function meetingDialog(m) {
+    dialog({
+      title: m.id ? 'Sửa buổi gặp' : 'Đặt lịch gặp', submit: m.id ? 'Lưu thay đổi' : 'Đặt lịch', body: TT.connectViews.meetingForm(m, state.data),
+      onOpen(el) { el.querySelector('[name=forAll]').addEventListener('change', (e) => { el.querySelector('.pick').hidden = e.target.checked; }); },
+      async onSubmit(f) {
+        const list = TT.connectViews.readMeetings(f, m.id);
+        const mssvs = f.has('forAll') ? state.data.students.map((s) => s.mssv) : f.getAll('mssv');
+        const lost = state.data.attendance.filter((r) => r.meetingId === m.id && r.status !== 'invited' && !mssvs.includes(r.mssv));
+        if (lost.length && !window.confirm(`Bỏ mời sẽ xóa kết quả điểm danh của ${lost.length} bạn. Tiếp tục?`)) throw new Error('Chưa lưu thay đổi.');
+        await store.saveMeetings(state.batchId, list, mssvs);
+        await refresh();
+        toast(m.id ? 'Đã lưu thay đổi' : list.length > 1 ? `Đã đặt ${list.length} buổi gặp` : 'Đã đặt lịch gặp');
       },
     });
   }
@@ -337,7 +368,8 @@
       const a = find('assignments', el.dataset.id);
       const task = find('tasks', a.taskId);
       dialog({
-        title: task.title, wide: true, submit: 'Lưu đánh giá', body: TT.admin.reviewForm(a, task, state.data.students.find((s) => s.mssv === a.mssv)),
+        title: task.title, wide: true, submit: 'Lưu đánh giá', body: TT.admin.reviewForm(a, task, state.data.students.find((s) => s.mssv === a.mssv), state.data),
+        onOpen(el) { el.querySelector('[name=status]').addEventListener('change', (e) => { el.querySelector('[data-redue]').hidden = e.target.value !== 'revise'; }); },
         async onSubmit(f) { await store.reviewWork(a.id, Object.fromEntries(f)); await refresh(); toast('Đã lưu đánh giá'); },
       });
     },
@@ -355,6 +387,50 @@
         },
       });
     },
+    news() {
+      const seen = seenAt();
+      const list = TT.news(state.data, state.user.role);
+      dialog({
+        title: 'Thông báo', body: TT.connectViews.newsList(list, seen),
+        onOpen(el) { el.addEventListener('click', (e) => { if (e.target.closest('.news a, .news button')) el.close(); }); },
+      });
+      try { localStorage.setItem(seenKey(), new Date().toISOString()); } catch { /* bộ nhớ đầy: lần sau vẫn báo là mới */ }
+      root.querySelector('.bell b')?.remove();
+    },
+    talk(el) {
+      const a = find('assignments', el.dataset.id);
+      dialog({
+        title: `Hỏi đáp: ${find('tasks', a.taskId).title}`, submit: 'Gửi', body: TT.connectViews.talk(a, state.data, state.user.role),
+        onOpen(box) { box.querySelector('.talk')?.lastElementChild.scrollIntoView({ block: 'nearest' }); },
+        async onSubmit(f) { await store.addComment(a.id, f.get('text')); await refresh(); toast('Đã gửi'); },
+      });
+    },
+
+    'meeting-new'() { meetingDialog({}); },
+    'meeting-edit'(el) { meetingDialog(find('meetings', el.dataset.id)); },
+    'meeting-cancel'(el) {
+      const m = find('meetings', el.dataset.id);
+      confirmBox('Hủy buổi gặp', `Hủy "${m.title}" ngày ${TT.fmtDate(m.date)}. Sinh viên được mời sẽ thấy thông báo hủy. Không mở lại được, cần thì đặt buổi mới.`, 'Hủy buổi gặp', async () => { await store.cancelMeeting(m.id); await refresh(); toast('Đã hủy buổi gặp'); });
+    },
+    'meeting-delete'(el) {
+      const m = find('meetings', el.dataset.id);
+      confirmBox('Xóa buổi gặp', `Xóa "${m.title}" ngày ${TT.fmtDate(m.date)} cùng kết quả điểm danh của buổi này.`, 'Xóa buổi gặp', async () => { await store.deleteMeeting(m.id); await refresh(); toast('Đã xóa buổi gặp'); });
+    },
+    roll(el) {
+      const m = find('meetings', el.dataset.id);
+      dialog({
+        title: `Điểm danh: ${m.title}`, wide: true, submit: 'Lưu điểm danh', body: TT.connectViews.rollForm(m, state.data),
+        async onSubmit(f) { await store.saveAttendance(Object.fromEntries(f)); await refresh(); toast('Đã lưu điểm danh'); },
+      });
+    },
+    async 'meeting-yes'(el) { await store.replyMeeting(el.dataset.id, { reply: 'yes' }); await refresh(); toast('Đã báo sẽ đến'); },
+    'meeting-no'(el) {
+      dialog({
+        title: 'Xin vắng', submit: 'Gửi', body: html`<label>Lý do<textarea name="reason" rows="3" maxlength="1000" autofocus></textarea></label>`,
+        async onSubmit(f) { await store.replyMeeting(el.dataset.id, { reply: 'no', reason: f.get('reason') }); await refresh(); toast('Đã gửi xin vắng'); },
+      });
+    },
+
     'week-open'(el) {
       const w = find('weeks', el.dataset.id);
       const s = state.data.students.find((x) => x.mssv === w.mssv);
@@ -388,7 +464,7 @@
       const a = find('assignments', el.dataset.id);
       const task = find('tasks', a.taskId);
       dialog({
-        title: task.title, submit: 'Nộp kết quả', body: TT.student.submitForm(a, task),
+        title: task.title, submit: a.status === 'revise' ? 'Nộp lại' : 'Nộp kết quả', body: TT.student.submitForm(a, task),
         async onSubmit(f) { await store.submitWork(a.id, { status: 'submitted', result: TT.reportViews.readFields(f, task), link: f.get('link') }); await refresh(); toast('Đã nộp kết quả'); },
       });
     },

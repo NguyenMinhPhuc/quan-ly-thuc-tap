@@ -7,9 +7,13 @@ rules_version = '2';
 // batches/{id ngẫu nhiên}      name, start, end, roles, templates, createdAt
 // tasks/{id ngẫu nhiên}        batchId, title, desc, due, weight, forAll, report (mẫu báo cáo), jobId, jobTitle, role, createdAt
 // students/{batchId_mssv}      batchId, mssv, email, họ tên, liên hệ, đơn vị, điểm tổng kết (thông tin cá nhân)
-// assignments/{taskId_mssv}    batchId, taskId, mssv, email, status, result, link, submittedAt, score, feedback, ai (điểm AI đề xuất, chỉ Admin ghi)
+// assignments/{taskId_mssv}    batchId, taskId, mssv, email, status, result, link, submittedAt, score, feedback, createdAt, reviewedAt, redue (hạn nộp lại),
+//                              ai (điểm AI đề xuất, chỉ Admin ghi), history (các lần nộp trước cùng góp ý, tối đa 10)
 // logs/{id ngẫu nhiên}         batchId, mssv, email, date, hours, content, issue, createdAt
 // weeks/{batchId_mssv_thứ Hai} batchId, mssv, email, week, done, issue, next, hours, submittedAt (giờ máy chủ)
+// comments/{id ngẫu nhiên}     batchId, assignmentId, taskId, mssv, email, by (teacher hoặc student), text, createdAt (giờ máy chủ)
+// meetings/{id ngẫu nhiên}     batchId, title, date, start, end, place, note, forAll, createdAt, changedAt, cancelledAt
+// attendance/{meetingId_mssv}  batchId, meetingId, mssv, email, status (Admin điểm danh), reply, reason, repliedAt (sinh viên trả lời)
 //
 // Sinh viên được nhận ra bằng email đã xác minh. Mọi thứ không được cho phép bên dưới đều bị từ chối.
 service cloud.firestore {
@@ -43,6 +47,16 @@ service cloud.firestore {
         && (data.submittedAt == '' || isoTime(data.submittedAt))
         && (data.status != 'submitted' || isoTime(data.submittedAt));
     }
+    // Sửa bài sau khi bị trả lại thì phải cất nguyên bản cũ cùng góp ý vào history; ngoài ra không được đụng history.
+    // Cùng cách tính với nextHistory trong js/connect.js.
+    function keepsHistory(old, new) {
+      let list = old.get('history', []);
+      let last = [{ 'result': old.result, 'link': old.link, 'submittedAt': old.submittedAt, 'feedback': old.get('feedback', ''), 'score': old.get('score', null) }];
+      return new.get('history', []) == (
+        old.status == 'revise' && (old.result != '' || old.link != '')
+          ? (list.size() < 10 ? list.concat(last) : list[0:1].concat(list[2:10]).concat(last))
+          : list);
+    }
     function validLog(data) {
       return data.keys().hasOnly(['batchId', 'mssv', 'email', 'date', 'hours', 'content', 'issue', 'createdAt'])
         && data.keys().hasAll(['batchId', 'mssv', 'email', 'date', 'hours', 'content', 'issue', 'createdAt'])
@@ -71,6 +85,16 @@ service cloud.firestore {
         && text(data.issue, 10000);
     }
 
+    function validComment(data) {
+      return data.keys().hasOnly(['batchId', 'assignmentId', 'taskId', 'mssv', 'email', 'by', 'text', 'createdAt'])
+        && text(data.assignmentId, 80)
+        && text(data.text, 5000) && data.text.size() > 0
+        && data.createdAt == request.time;
+    }
+    function ofAssignment(data, a) {
+      return data.batchId == a.batchId && data.taskId == a.taskId && data.mssv == a.mssv && data.email == a.email;
+    }
+
     match /admins/{email} {
       allow get: if signedIn() && email == myEmail();
     }
@@ -96,8 +120,9 @@ service cloud.firestore {
       allow update: if isAdmin() || (
         mine()
         && resource.data.status != 'done'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'link', 'submittedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'link', 'submittedAt', 'history'])
         && validWork(request.resource.data)
+        && keepsHistory(resource.data, request.resource.data)
       );
     }
 
@@ -127,6 +152,38 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'issue', 'next', 'hours']))
         || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']));
       allow delete: if isAdmin();
+    }
+
+    // Tin gửi rồi không sửa. Người gửi chỉ xưng đúng vai của mình, và tin luôn thuộc về bài làm có thật.
+    match /comments/{id} {
+      allow read: if mine() || isAdmin();
+      allow create: if signedIn()
+        && validComment(request.resource.data)
+        && ofAssignment(request.resource.data, get(/databases/$(database)/documents/assignments/$(request.resource.data.assignmentId)).data)
+        && ((request.resource.data.by == 'student' && request.resource.data.email == myEmail())
+          || (request.resource.data.by == 'teacher' && isAdmin()));
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']);
+      allow delete: if isAdmin();
+    }
+
+    // Giống tasks: id ngẫu nhiên, sinh viên chỉ mở được buổi mình biết id qua dòng điểm danh
+    match /meetings/{id} {
+      allow get: if signedIn();
+      allow list, write: if isAdmin();
+    }
+    match /attendance/{id} {
+      allow read: if mine() || isAdmin();
+      allow create, delete: if isAdmin();
+      // Sinh viên chỉ báo đến hay xin vắng, và chỉ khi chưa điểm danh
+      allow update: if isAdmin() || (
+        mine()
+        && resource.data.status == 'invited'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'reason', 'repliedAt'])
+        && request.resource.data.reply in ['yes', 'no']
+        && text(request.resource.data.reason, 1000)
+        && (request.resource.data.reply == 'yes' || request.resource.data.reason.size() > 0)
+        && isoTime(request.resource.data.repliedAt)
+      );
     }
   }
 }

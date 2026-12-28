@@ -34,8 +34,8 @@
       <section class="block"><h2>Bài chờ bạn chấm (${waiting.length})</h2>
         ${waiting.length ? html`<ul class="lines">${waiting.map((a) => html`<li data-flip="${a.id}"><button class="link" data-act="review" data-id="${a.id}">${taskOf.get(a.taskId).title}</button><span>${fullName(studentOf.get(a.mssv))}, ${wait(a) ? html`đã chờ <span class="${wait(a) > 3 ? 'stamp' : ''}">${wait(a)} ngày</span>` : 'nộp hôm nay'}</span></li>`)}</ul>` : html`<p class="muted">Không có bài nào đang chờ.</p>`}</section>
       <details class="block"><summary>Khi nào một bạn vào danh sách này</summary><ul class="rules">
-        <li>Cần liên hệ ngay: từ 2 việc quá hạn, một việc quá hạn trên 7 ngày, hơn 14 ngày không cập nhật, thiếu từ 2 nhật ký tuần, hoặc điểm trung bình dưới 5.</li>
-        <li>Nên nhắc: 1 việc quá hạn, hơn 7 ngày không cập nhật, thiếu 1 nhật ký tuần, còn từ 2 ngày trở xuống mà chưa bắt đầu việc, hoặc vừa ghi vướng mắc trong nhật ký tuần.</li></ul></details>`;
+        <li>Cần liên hệ ngay: từ 2 việc quá hạn, một việc quá hạn trên 7 ngày, hơn 14 ngày không cập nhật, thiếu từ 2 nhật ký tuần, vắng không phép từ 2 buổi gặp, hoặc điểm trung bình dưới 5.</li>
+        <li>Nên nhắc: 1 việc quá hạn, hơn 7 ngày không cập nhật, thiếu 1 nhật ký tuần, vắng không phép 1 buổi gặp, còn từ 2 ngày trở xuống mà chưa bắt đầu việc, hoặc vừa ghi vướng mắc trong nhật ký tuần.</li></ul></details>`;
   }
 
   /* ---------- Nhật ký tuần, phía giảng viên ---------- */
@@ -98,6 +98,7 @@
   }
 
   /* ---------- Phiếu đánh giá ---------- */
+  const meets = (s, data) => { const m = TT.attendanceOf(s, data); return `${m.came}/${m.total}`; };
   function results(data) {
     const { rows, average, graded } = TT.batchStats(data);
     const criteria = TT.criteriaOf(data.batch);
@@ -115,7 +116,7 @@
   function evaluationForm(s, data) {
     const r = TT.summarize(s, data);
     const j = TT.journalScore(s, data);
-    const facts = [['Việc hoàn thành', `${r.count.done}/${r.total}`], ['Nộp trễ', r.late], ['Đang quá hạn', r.overdue], ['Nhật ký tuần', `${j.sent}/${j.needed}`], ['Giờ làm', fmtNum(r.hours) || 0]];
+    const facts = [['Việc hoàn thành', `${r.count.done}/${r.total}`], ['Nộp trễ', r.late], ['Đang quá hạn', r.overdue], ['Nhật ký tuần', `${j.sent}/${j.needed}`], ['Buổi gặp', meets(s, data)], ['Giờ làm', fmtNum(r.hours) || 0]];
     return html`<p><strong>${fullName(s)}</strong> <span class="muted">${s.mssv}, ${s.class}</span></p>
       <dl class="info">${facts.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
       <ul class="scores">${r.evaluation.items.map((x) => html`<li><label><span>${x.name}<small>${fmtNum(x.weight, 2)}%${x.source === 'manual' ? '' : `, ${x.auto === null ? 'chưa tự tính được' : `tự tính ${fmtNum(x.auto, 2)}, nhập số khác nếu muốn sửa`}`}</small></span>
@@ -174,16 +175,16 @@
     const c = (v, s = 'cell') => ({ v, s });
     const period = data.batch.start ? `từ ${fmtDate(data.batch.start)}${data.batch.end ? ` đến ${fmtDate(data.batch.end)}` : ''}` : '';
     const state = (r) => (r.final === null ? 'Chưa có điểm' : r.provisional ? 'Tạm tính' : r.override ? 'Điểm nhập riêng' : '');
-    const head = ['STT', 'MSSV', 'Họ và tên đệm', 'Tên', 'Lớp', 'Khóa', 'Đơn vị thực tập', 'Việc hoàn thành', 'Nộp trễ', 'Quá hạn', 'Nhật ký tuần', 'Số giờ', ...criteria.map((x) => `${x.name} (${fmtNum(x.weight, 2)}%)`), 'Tổng kết', 'Xếp loại', 'Nhận xét', 'Ghi chú'];
+    const head = ['STT', 'MSSV', 'Họ và tên đệm', 'Tên', 'Lớp', 'Khóa', 'Đơn vị thực tập', 'Việc hoàn thành', 'Nộp trễ', 'Quá hạn', 'Nhật ký tuần', 'Buổi gặp', 'Số giờ', ...criteria.map((x) => `${x.name} (${fmtNum(x.weight, 2)}%)`), 'Tổng kết', 'Xếp loại', 'Nhận xét', 'Ghi chú'];
     const last = (n) => { let s = ''; for (n++; n; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
     const end = last(head.length - 1);
     const summary = {
       name: 'Tổng hợp', landscape: true, merges: [`A1:${end}1`, `A2:${end}2`],
-      widths: [6, 14, 22, 10, 12, 10, 26, 12, 9, 9, 10, 9, ...criteria.map(() => 14), 11, 13, 36, 16],
+      widths: [6, 14, 22, 10, 12, 10, 26, 12, 9, 9, 10, 9, 9, ...criteria.map(() => 14), 11, 13, 36, 16],
       rows: [[c('BẢNG ĐIỂM THỰC TẬP', 'title')], [c([data.batch.name, period].filter(Boolean).join(', '), 'center')], [], head.map((h) => c(h, 'head')),
         ...rows.map((r, i) => {
           const s = r.student, j = TT.journalScore(s, data);
-          return [...[i + 1, s.mssv, s.lastName, s.firstName, s.class, s.cohort, s.company, `${r.count.done}/${r.total}`, r.late, r.overdue, `${j.sent}/${j.needed}`, r.hours].map((v) => c(v)),
+          return [...[i + 1, s.mssv, s.lastName, s.firstName, s.class, s.cohort, s.company, `${r.count.done}/${r.total}`, r.late, r.overdue, `${j.sent}/${j.needed}`, meets(s, data), r.hours].map((v) => c(v)),
             ...r.evaluation.items.map((x) => c(x.score, 'num')), c(r.final, 'total'), c(r.grade), c(s.finalNote), c(state(r))];
         })],
     };

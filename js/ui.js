@@ -11,11 +11,12 @@
     return u ? html`<a href="${u}" target="_blank" rel="noopener noreferrer">${u.replace(/^https?:\/\//, '')}</a>` : '';
   };
   const due = (task, a) => {
-    if (!task.due) return html`<span class="muted">Không hạn</span>`;
+    const day = TT.dueOf(a, task);
+    if (!day) return html`<span class="muted">Không hạn</span>`;
     const over = a && TT.isOverdue(a, task);
-    const left = a && !over && a.status !== 'submitted' && a.status !== 'done' ? TT.daysBetween(TT.today(), task.due) : null;
+    const left = a && !over && a.status !== 'submitted' && a.status !== 'done' ? TT.daysBetween(TT.today(), day) : null;
     const late = a && TT.isLateSubmit(a, task);
-    return html`<span class="${over ? 'stamp' : ''}">${fmtDate(task.due)}${over ? ' quá hạn' : ''}</span>${left === null ? '' : html`<span class="${left <= 2 ? 'soon' : 'muted'}">, ${left ? `còn ${left} ngày` : 'hạn là hôm nay'}</span>`}${late ? html` <span class="muted">(nộp trễ ${fmtShort(TT.today(new Date(a.submittedAt)))})</span>` : ''}`;
+    return html`<span class="${over ? 'stamp' : ''}">${fmtDate(day)}${a?.redue ? ' (hạn nộp lại)' : ''}${over ? ' quá hạn' : ''}</span>${left === null ? '' : html`<span class="${left <= 2 ? 'soon' : 'muted'}">, ${left ? `còn ${left} ngày` : 'hạn là hôm nay'}</span>`}${late ? html` <span class="muted">(nộp trễ ${fmtShort(TT.today(new Date(a.submittedAt)))})</span>` : ''}`;
   };
 
   /** Khung Điểm và Lời phê như trên tờ bài kiểm tra. */

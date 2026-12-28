@@ -2,8 +2,8 @@
 
 Công cụ quản lý thực tập nhiều đợt, viết bằng HTML, CSS và JavaScript thuần. Mở là chạy, không cần cài đặt hay build.
 
-- **Admin**: thả file danh sách để tạo đợt, giao việc, theo dõi tiến độ, xem cảnh báo sớm, chấm điểm, đánh giá cuối đợt, xem thống kê và so sánh các đợt.
-- **Sinh viên**: xem việc của mình, nộp kết quả, viết nhật ký tuần, xem điểm và lời phê.
+- **Admin**: thả file danh sách để tạo đợt, giao việc, theo dõi tiến độ, trả lời câu hỏi, đặt lịch gặp và điểm danh, xem cảnh báo sớm, chấm điểm, đánh giá cuối đợt, xem thống kê và so sánh các đợt.
+- **Sinh viên**: xem việc của mình, nộp kết quả, sửa theo góp ý, hỏi giảng viên, xem lịch gặp, viết nhật ký tuần, xem điểm và lời phê.
 
 ## Hai chế độ lưu dữ liệu
 
@@ -80,11 +80,19 @@ Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí).
 - **Phiếu đánh giá:** ở trang Kết quả. Tiêu chí mặc định: kết quả công việc 60%, nhật ký tuần 10%, thái độ và kỷ luật 15%, kỹ năng làm việc và giao tiếp 15%. Sửa được cho từng đợt; đợt mới lấy lại từ đợt gần nhất.
 - **Xuất Excel:** một file `.xlsx` gồm trang tổng hợp và mỗi sinh viên một phiếu để in, ký.
 
+## Hỏi đáp, nộp lại, lịch gặp và thông báo
+
+- **Hỏi đáp:** mỗi việc của mỗi sinh viên có một luồng tin riêng, chỉ bạn đó và Admin đọc được. Tin đã gửi không sửa được. Câu hỏi chưa trả lời hiện ở trang Theo dõi.
+- **Nộp lại:** khi chấm "Cần sửa", Admin ghi góp ý và có thể đặt hạn nộp lại. Sinh viên sửa bài thì bản cũ cùng góp ý được giữ lại, tối đa 10 bản. Nộp lại trong hạn mới không bị tính trễ.
+- **Lịch gặp:** mời cả đợt hoặc từng bạn, lặp hằng tuần được. Sinh viên báo đến hoặc xin vắng kèm lý do trước giờ gặp; Admin điểm danh.
+- **Thông báo:** tính từ dữ liệu trong 21 ngày gần nhất, không gửi email. Dấu "mới" nhớ riêng trên từng máy. Trang tự tải lại khi quay lại sau ít nhất 5 phút.
+
 ## Cách tính
 
 - Điểm trung bình = tổng (điểm × hệ số) / tổng hệ số, chỉ tính việc đã hoàn thành và có điểm.
 - Điểm nhật ký tuần = số tuần đã nộp / số tuần đã qua × 10.
 - Điểm tổng kết = tổng (điểm tiêu chí × trọng số), có khi mọi tiêu chí đã có điểm. Trước đó hiện điểm trung bình các việc và ghi là tạm tính. Điểm Admin nhập riêng trong hồ sơ luôn được ưu tiên.
+- Điểm danh = (số buổi có mặt + số buổi đến trễ / 2) / số buổi được tính × 10. Vắng có phép và buổi đã hủy không được tính. Chỉ vào điểm tổng kết khi Admin thêm tiêu chí "Tự tính từ điểm danh".
 - Giờ làm: tuần có nhật ký tuần thì lấy số giờ ở đó, không thì cộng nhật ký ngày.
 - Xếp loại: từ 9 Xuất sắc, từ 8 Giỏi, từ 7 Khá, từ 5 Trung bình, dưới 5 Không đạt. Sửa ở `GRADES` trong `js/model.js`.
 
@@ -95,6 +103,7 @@ Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí).
 | `js/xlsx.js`, `js/roster.js` | Đọc file và nhận diện danh sách |
 | `js/model.js` | Trạng thái, điểm, tổng hợp, kiểm tra dữ liệu nhập |
 | `js/followup.js`, `js/views-followup.js` | Nhật ký tuần, cảnh báo, phiếu đánh giá |
+| `js/connect.js`, `js/views-connect.js` | Các lần nộp, hỏi đáp, lịch gặp, điểm danh, thông báo |
 | `js/xlsx-write.js` | Ghi file Excel |
 | `js/team.js`, `js/views-team.js` | Vai trò, mẫu và cách tách việc |
 | `js/report.js`, `js/views-report.js` | Mẫu báo cáo, điểm AI, che thông tin cá nhân |

@@ -9,7 +9,7 @@
   const { uid, clean, check } = TT;
 
   const PREFIX = 'qltt.';
-  const TABLES = ['users', 'batches', 'students', 'tasks', 'assignments', 'logs', 'weeks'];
+  const TABLES = ['users', 'batches', 'students', 'tasks', 'assignments', 'logs', 'weeks', 'comments', 'meetings', 'attendance'];
   const SESSION = PREFIX + 'session';
 
   const read = (t) => JSON.parse(localStorage.getItem(PREFIX + t) || '[]');
@@ -103,7 +103,7 @@
       const u = need();
       const of = (t) => read(t).filter((x) => x.batchId === batchId);
       const batch = read('batches').find((b) => b.id === batchId) || fail('Không tìm thấy đợt thực tập.');
-      const data = { batch, students: of('students').sort(TT.byName), tasks: of('tasks'), assignments: of('assignments'), logs: of('logs'), weeks: of('weeks') };
+      const data = { batch, students: of('students').sort(TT.byName), tasks: of('tasks'), assignments: of('assignments'), logs: of('logs'), weeks: of('weeks'), comments: of('comments'), meetings: of('meetings'), attendance: of('attendance') };
       if (u.role !== 'admin') {
         const own = (x) => x.mssv === u.username;
         data.students = data.students.filter(own);
@@ -111,12 +111,18 @@
         data.assignments = data.assignments.filter(own);
         data.logs = data.logs.filter(own);
         data.weeks = data.weeks.filter(own);
+        data.comments = data.comments.filter(own);
+        data.attendance = data.attendance.filter(own);
+        const invited = new Set(data.attendance.map((r) => r.meetingId));
+        data.meetings = data.meetings.filter((m) => invited.has(m.id));
         const ids = new Set(data.assignments.map((a) => a.taskId));
         data.tasks = data.tasks.filter((t) => ids.has(t.id));
       }
       data.tasks.sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.createdAt.localeCompare(b.createdAt));
       data.logs.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
       data.weeks.sort((a, b) => b.week.localeCompare(a.week));
+      data.comments.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      data.meetings.sort(TT.byMeeting);
       return data;
     },
     async saveBatch({ id, ...input }) {
@@ -138,7 +144,7 @@
     },
     async deleteBatch(id) {
       need('admin');
-      for (const t of ['students', 'tasks', 'assignments', 'logs', 'weeks']) write(t, read(t).filter((x) => x.batchId !== id));
+      for (const t of ['students', 'tasks', 'assignments', 'logs', 'weeks', 'comments', 'meetings', 'attendance']) write(t, read(t).filter((x) => x.batchId !== id));
       write('batches', read('batches').filter((b) => b.id !== id));
       const left = new Set(read('students').map((s) => s.mssv));
       write('users', read('users').filter((u) => u.role === 'admin' || left.has(u.username)));
@@ -175,6 +181,8 @@
       const added = roster.filter((s) => !old.has(s.mssv));
       const all = read('assignments');
       write('assignments', [...all, ...TT.newAssignments(read('tasks').filter((t) => t.batchId === id && t.forAll), added, all)]);
+      const rolls = read('attendance');
+      write('attendance', [...rolls, ...TT.newAttendance(TT.openMeetings(read('meetings').filter((m) => m.batchId === id)), added, rolls)]);
       return { batchId: id, added: added.length, updated: roster.length - added.length, missing: missing.map(TT.fullName), accounts };
     },
     async saveStudent(id, patch) {
@@ -195,6 +203,7 @@
       const students = read('students').filter((s) => s.batchId === row.batchId && chosen.has(s.mssv));
       const kept = read('assignments').filter((a) => a.taskId !== row.id || chosen.has(a.mssv));
       write('assignments', [...kept, ...TT.newAssignments([row], students, kept)]);
+      write('comments', read('comments').filter((c) => c.taskId !== row.id || chosen.has(c.mssv)));
     },
     /** Giao nhiều việc một lượt: list = [[task, mssvs], ...] */
     async saveTasks(list) {
@@ -206,6 +215,7 @@
       need('admin');
       write('tasks', read('tasks').filter((t) => t.id !== id));
       write('assignments', read('assignments').filter((a) => a.taskId !== id));
+      write('comments', read('comments').filter((c) => c.taskId !== id));
     },
 
     /** Sinh viên cập nhật tiến độ hoặc nộp kết quả. */
@@ -250,6 +260,55 @@
       write('weeks', [...all.filter((w) => w.id !== id), { submittedAt: now(), ...old, ...fields, id, batchId, mssv: u.username }]);
     },
 
+    /** Tin trong một việc; cả Admin và sinh viên được giao việc đó đều gửi được. */
+    async addComment(assignmentId, input) {
+      const u = need();
+      const a = read('assignments').find((x) => x.id === assignmentId && (u.role === 'admin' || x.mssv === u.username)) || fail('Không tìm thấy việc này.');
+      write('comments', [...read('comments'), {
+        id: uid(), batchId: a.batchId, assignmentId, taskId: a.taskId, mssv: a.mssv, by: u.role === 'admin' ? 'teacher' : 'student', text: check.comment(input), createdAt: now(),
+      }]);
+    },
+
+    /** list: các buổi cùng danh sách mời (nhiều buổi khi lặp hằng tuần). Bỏ mời thì xóa dòng điểm danh của bạn đó. */
+    async saveMeetings(batchId, list, mssvs) {
+      need('admin');
+      check.invited(mssvs);
+      const rows = list.map((m) => ({ id: m.id, forAll: Boolean(m.forAll), ...check.meeting(m) }));
+      const chosen = new Set(mssvs);
+      const students = read('students').filter((s) => s.batchId === batchId && chosen.has(s.mssv));
+      const createdAt = now();
+      for (const row of rows) {
+        const all = read('meetings');
+        const old = all.find((m) => m.id === row.id);
+        const next = { batchId, createdAt, ...old, ...row, id: row.id || uid(), ...(old && TT.meetingChanged(old, row) ? { changedAt: now() } : {}) };
+        write('meetings', [...all.filter((m) => m.id !== next.id), next]);
+        const kept = read('attendance').filter((r) => r.meetingId !== next.id || chosen.has(r.mssv));
+        write('attendance', [...kept, ...TT.newAttendance([next], students, kept)]);
+      }
+    },
+    async cancelMeeting(id) {
+      need('admin');
+      write('meetings', read('meetings').map((m) => (m.id === id ? { ...m, cancelledAt: now() } : m)));
+    },
+    async deleteMeeting(id) {
+      need('admin');
+      write('meetings', read('meetings').filter((m) => m.id !== id));
+      write('attendance', read('attendance').filter((r) => r.meetingId !== id));
+    },
+    /** marks: { mã dòng điểm danh: trạng thái } */
+    async saveAttendance(marks) {
+      need('admin');
+      Object.values(marks).forEach(check.attendance);
+      write('attendance', read('attendance').map((r) => (r.id in marks ? { ...r, status: marks[r.id] } : r)));
+    },
+    async replyMeeting(id, input) {
+      const u = need('student');
+      const all = read('attendance');
+      const row = all.find((r) => r.id === id && r.mssv === u.username) || fail('Bạn không có trong buổi gặp này.');
+      const fields = check.reply(input, read('meetings').find((m) => m.id === row.meetingId), row);
+      write('attendance', all.map((r) => (r.id === id ? { ...r, ...fields } : r)));
+    },
+
     async exportAll() {
       need('admin');
       return JSON.stringify({ app: 'quan-ly-thuc-tap', version: 1, savedAt: now(), ...Object.fromEntries(TABLES.map((t) => [t, read(t)])) });
@@ -258,7 +317,7 @@
       if (!(await store.needsSetup())) need('admin');
       let d;
       try { d = JSON.parse(text); } catch { fail('File sao lưu bị hỏng.'); }
-      if (d && !d.weeks) d.weeks = []; // file sao lưu trước khi có nhật ký tuần
+      for (const t of ['weeks', 'comments', 'meetings', 'attendance']) if (d && !d[t]) d[t] = []; // file sao lưu cũ chưa có các bảng này
       if (!d || d.app !== 'quan-ly-thuc-tap' || !TABLES.every((t) => Array.isArray(d[t]))) fail('Đây không phải file sao lưu của công cụ này.');
       if (!d.users.some((u) => u.role === 'admin')) fail('File sao lưu không có tài khoản Admin.');
       TABLES.forEach((t) => write(t, d[t]));

@@ -17,9 +17,15 @@
   const fullName = (s) => `${s.lastName} ${s.firstName}`.trim();
   const byName = (a, b) => a.firstName.localeCompare(b.firstName, 'vi') || a.lastName.localeCompare(b.lastName, 'vi');
 
+  /** Hạn đang áp dụng: bài bị trả lại có thể có hạn nộp lại riêng. */
+  const dueOf = (a, task) => a?.redue || task.due || '';
   const isOverdue = (a, task, today = TT.today()) =>
-    Boolean(task.due) && task.due < today && a.status !== 'submitted' && a.status !== 'done';
-  const isLateSubmit = (a, task) => Boolean(task.due && a.submittedAt && a.submittedAt.slice(0, 10) > task.due);
+    Boolean(dueOf(a, task)) && dueOf(a, task) < today && a.status !== 'submitted' && a.status !== 'done';
+  /** Trễ khi lần nộp đầu quá hạn, hoặc nộp lại quá hạn nộp lại. Sửa bài theo góp ý không tự thành nộp trễ. */
+  const isLateSubmit = (a, task) => {
+    const after = (time, due) => Boolean(due && time && TT.today(new Date(time)) > due);
+    return after(a.history?.[0]?.submittedAt || a.submittedAt, task.due) || Boolean(a.history?.length && after(a.submittedAt, a.redue));
+  };
 
   /** Tổng hợp của một sinh viên trong đợt. Điểm trung bình có hệ số, chỉ tính việc đã chấm.
       Điểm tổng kết: điểm nhập riêng, rồi tới phiếu đánh giá đã đủ tiêu chí, rồi tới điểm trung bình (tạm tính). */
@@ -80,7 +86,7 @@
     const have = new Set(existing.map((a) => a.id));
     return tasks.flatMap((t) => students.map((s) => ({
       id: `${t.id}_${s.mssv}`, taskId: t.id, batchId: t.batchId, mssv: s.mssv, email: s.email || '',
-      status: 'todo', result: '', link: '', submittedAt: '', score: null, feedback: '',
+      status: 'todo', result: '', link: '', submittedAt: '', score: null, feedback: '', createdAt: new Date().toISOString(),
     }))).filter((a) => !have.has(a.id));
   }
 
@@ -129,11 +135,18 @@
         if (!out.result && !out.link) check.fail('Hãy ghi kết quả hoặc dán liên kết trước khi nộp.');
         out.submittedAt = new Date().toISOString();
       }
+      const history = TT.nextHistory(old);
+      if (history) out.history = history;
       return out;
     },
-    review({ status, score, feedback }) {
+    review({ status, score, feedback, redue }) {
       if (!(status in STATUS)) check.fail('Trạng thái không hợp lệ.');
-      return { status, score: check.score(score), feedback: text(feedback) };
+      const out = { status, score: check.score(score), feedback: text(feedback), reviewedAt: new Date().toISOString() };
+      if (status === 'revise') {
+        if (!out.feedback) check.fail('Hãy ghi cần sửa gì ở ô Lời phê.');
+        out.redue = redue || '';
+      }
+      return out;
     },
     log({ date, hours, content, issue }) {
       const h = Number(hours);
@@ -144,5 +157,5 @@
     },
   };
 
-  Object.assign(TT, { newAssignments, check, STATUS, ENROL, GRADES, hasScore, grade, fullName, byName, isOverdue, isLateSubmit, summarize, batchStats, groupCount });
+  Object.assign(TT, { newAssignments, check, STATUS, ENROL, GRADES, hasScore, grade, fullName, byName, dueOf, isOverdue, isLateSubmit, summarize, batchStats, groupCount });
 })(window.TT);
