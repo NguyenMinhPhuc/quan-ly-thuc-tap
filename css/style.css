@@ -180,9 +180,7 @@ form.block { background: var(--paper); border: 1px solid var(--line); border-rad
 .gate-card .brand { color: var(--violet); margin-bottom: 16px; }
 .gate-card h1 { font-size: 24px; margin-bottom: 8px; }
 .gate-card form { margin: 16px 0; }
-.gate-card form .primary, .wide-btn { width: 100%; }
-.wide-btn { margin-top: 12px; }
-.or { text-align: center; color: var(--muted); font-size: 14px; margin-top: 14px; }
+.gate-card form .primary { width: 100%; }
 
 /* Hộp thoại */
 dialog { border: 0; border-radius: 8px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); color: inherit; box-shadow: 0 20px 60px rgb(34 26 56 / .35); }

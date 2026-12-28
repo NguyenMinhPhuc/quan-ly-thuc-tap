@@ -59,9 +59,7 @@
       return;
     }
     const byEmail = store.loginBy === 'email';
-    gate('Đăng nhập', html`
-      ${store.loginGoogle ? html`<button class="wide-btn" data-act="google">Đăng nhập bằng Google</button><p class="or">hoặc dùng mật khẩu</p>` : ''}
-      <form data-form="login"><label>${byEmail ? 'Email trong danh sách thực tập' : 'Tên đăng nhập (sinh viên dùng MSSV)'}<input name="username" ${byEmail ? html`type="email"` : ''} autocomplete="username" autocapitalize="none" autofocus></label><label>Mật khẩu<input name="password" type="password" autocomplete="current-password"></label>
+    gate('Đăng nhập', html`<form data-form="login"><label>${byEmail ? 'Email trong danh sách thực tập' : 'Tên đăng nhập (sinh viên dùng MSSV)'}<input name="username" ${byEmail ? html`type="email"` : ''} autocomplete="username" autocapitalize="none" autofocus></label><label>Mật khẩu<input name="password" type="password" autocomplete="current-password"></label>
       <p class="form-error" role="alert"></p><button class="primary">Đăng nhập</button></form>
       ${store.sendPasswordLink ? html`<button class="link" data-act="password-link">Lần đầu đăng nhập hoặc quên mật khẩu</button>` : html`<p class="muted">Quên mật khẩu thì nhờ Admin cấp lại.</p>`}`);
   }
@@ -144,7 +142,6 @@
 
   const actions = {
     async logout() { await store.logout(); state.data = null; state.batchId = ''; await start(); },
-    async google() { await store.loginGoogle(); await start(); },
     'password-link'() {
       const typed = root.querySelector('[name=username]').value;
       dialog({

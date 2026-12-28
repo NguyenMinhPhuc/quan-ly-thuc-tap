@@ -26,9 +26,6 @@
     'auth/missing-password': 'Hãy nhập mật khẩu.',
     'auth/invalid-email': 'Email chưa đúng định dạng.',
     'auth/too-many-requests': 'Thử quá nhiều lần. Hãy đợi vài phút rồi thử lại.',
-    'auth/popup-closed-by-user': 'Bạn đã đóng cửa sổ đăng nhập Google.',
-    'auth/popup-blocked': 'Trình duyệt chặn cửa sổ đăng nhập Google. Hãy cho phép rồi thử lại.',
-    'auth/unauthorized-domain': 'Tên miền này chưa được cho phép trong Firebase Authentication.',
     'auth/operation-not-allowed': 'Cách đăng nhập này chưa được bật trong Firebase Authentication.',
     'auth/network-request-failed': 'Không kết nối được mạng.',
     'permission-denied': 'Tài khoản này không có quyền làm việc đó.',
@@ -107,10 +104,6 @@
         await auth.signInWithEmailAndPassword(username.trim(), password);
         await requireVerified();
       },
-      async loginGoogle() {
-        await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
-        await requireVerified();
-      },
       async sendPasswordLink(address) {
         address = address.trim().toLowerCase();
         // Lần đầu: tạo tài khoản với mật khẩu ngẫu nhiên không ai biết, rồi để chủ email tự đặt lại qua liên kết
@@ -132,7 +125,6 @@
       async changePassword(oldPass, newPass) {
         check.password(newPass);
         const u = auth.currentUser;
-        if (!u.providerData.some((p) => p.providerId === 'password')) fail('Bạn đang đăng nhập bằng Google nên không có mật khẩu riêng.');
         await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, oldPass));
         await u.updatePassword(newPass);
       },

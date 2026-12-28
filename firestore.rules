@@ -1,6 +1,16 @@
 rules_version = '2';
 
-// Dán toàn bộ file này vào Firebase Console > Firestore Database > Rules rồi bấm Publish.
+// ===============================================================
+// Mô hình dữ liệu
+// ===============================================================
+// admins/{email}               rỗng; chỉ tạo trong Firebase Console
+// batches/{id ngẫu nhiên}      name, start, end, createdAt
+// tasks/{id ngẫu nhiên}        batchId, title, desc, due, weight, forAll, createdAt
+// students/{batchId_mssv}      batchId, mssv, email, họ tên, liên hệ, đơn vị, điểm tổng kết (thông tin cá nhân)
+// assignments/{taskId_mssv}    batchId, taskId, mssv, email, status, result, link, submittedAt, score, feedback
+// logs/{id ngẫu nhiên}         batchId, mssv, email, date, hours, content, issue, createdAt
+//
+// Sinh viên được nhận ra bằng email đã xác minh. Mọi thứ không được cho phép bên dưới đều bị từ chối.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -13,16 +23,41 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(myEmail()));
     }
-    // Dòng dữ liệu thuộc về người đang đăng nhập
+    // Dòng dữ liệu đang có thuộc về người đang đăng nhập
     function mine() {
       return signedIn() && resource.data.email == myEmail();
     }
+    function text(value, max) {
+      return value is string && value.size() <= max;
+    }
+    function isoTime(value) {
+      return value is string && value.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[.]\\d{3}Z$');
+    }
 
-    // Danh sách Admin chỉ sửa được trong Firebase Console
+    // Phần sinh viên được ghi trong bài làm
+    function validWork(data) {
+      return data.status in ['doing', 'submitted']
+        && text(data.result, 20000)
+        && text(data.link, 2000) && (data.link == '' || data.link.matches('^https?://.*'))
+        && (data.submittedAt == '' || isoTime(data.submittedAt))
+        && (data.status != 'submitted' || isoTime(data.submittedAt));
+    }
+    function validLog(data) {
+      return data.keys().hasOnly(['batchId', 'mssv', 'email', 'date', 'hours', 'content', 'issue', 'createdAt'])
+        && data.keys().hasAll(['batchId', 'mssv', 'email', 'date', 'hours', 'content', 'issue', 'createdAt'])
+        && text(data.batchId, 40) && text(data.mssv, 30)
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.hours is number && data.hours > 0 && data.hours <= 24
+        && text(data.content, 10000) && data.content.size() > 0
+        && text(data.issue, 10000)
+        && isoTime(data.createdAt);
+    }
+
     match /admins/{email} {
       allow get: if signedIn() && email == myEmail();
     }
 
+    // Không chứa thông tin cá nhân; id ngẫu nhiên và chỉ Admin được liệt kê
     match /batches/{id} {
       allow get: if signedIn();
       allow list, write: if isAdmin();
@@ -44,27 +79,20 @@ service cloud.firestore {
         mine()
         && resource.data.status != 'done'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'link', 'submittedAt'])
-        && request.resource.data.status in ['doing', 'submitted']
-        && request.resource.data.result is string && request.resource.data.result.size() <= 20000
-        && request.resource.data.link is string && request.resource.data.link.size() <= 2000
-        && request.resource.data.submittedAt is string && request.resource.data.submittedAt.size() <= 30
+        && validWork(request.resource.data)
       );
     }
 
     match /logs/{id} {
       allow read: if mine() || isAdmin();
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['batchId', 'mssv', 'email', 'date', 'hours', 'content', 'issue', 'createdAt'])
+        && validLog(request.resource.data)
         && request.resource.data.email == myEmail()
-        && request.resource.data.batchId is string && request.resource.data.mssv is string
-        && get(/databases/$(database)/documents/students/$(request.resource.data.batchId + '_' + request.resource.data.mssv)).data.email == myEmail()
-        && request.resource.data.hours is number && request.resource.data.hours > 0 && request.resource.data.hours <= 24
-        && request.resource.data.date is string && request.resource.data.date.size() == 10
-        && request.resource.data.content is string && request.resource.data.content.size() <= 10000
-        && request.resource.data.issue is string && request.resource.data.issue.size() <= 10000
-        && request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 30;
+        && get(/databases/$(database)/documents/students/$(request.resource.data.batchId + '_' + request.resource.data.mssv)).data.email == myEmail();
       allow delete: if mine() || isAdmin();
-      allow update: if isAdmin();
+      // Admin chỉ sửa email khi email trong danh sách thay đổi
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']);
     }
   }
 }
