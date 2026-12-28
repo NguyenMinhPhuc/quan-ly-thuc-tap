@@ -13,6 +13,7 @@
     const open = list.filter((a) => a.status !== 'done' && a.status !== 'submitted').length;
     return html`
       <header class="page-head"><div><h1>Việc của tôi</h1><p>${list.length ? (open ? `${open} việc cần làm` : 'Bạn đã nộp hết các việc được giao.') : ''}</p></div></header>
+      ${TT.followViews.weekNudge(data)}
       ${list.length ? html`<ul class="works">${list.map((a) => {
         const t = taskOf.get(a.taskId);
         const graded = a.feedback || (a.status === 'done' && TT.hasScore(a.score));
@@ -35,7 +36,7 @@
 
   function journal(data) {
     return html`
-      <header class="page-head"><div><h1>Nhật ký</h1><p>Ghi lại việc đã làm mỗi ngày thực tập.</p></div></header>
+      <header class="page-head"><div><h1>Nhật ký ngày</h1><p>Không bắt buộc. Những gì ghi ở đây được điền sẵn vào nhật ký tuần.</p></div></header>
       <form class="block" data-form="log"><div class="grid2"><label>Ngày<input name="date" type="date" value="${TT.today()}" max="${TT.today()}"></label><label>Số giờ<input name="hours" type="number" min="0.5" max="24" step="0.5" value="4"></label></div>
         <label>Đã làm gì<textarea name="content" rows="3"></textarea></label>
         <label>Vướng mắc (nếu có)<input name="issue"></label>
@@ -49,14 +50,15 @@
     const info = [['Họ và tên', fullName(s)], ['MSSV', s.mssv], ['Lớp', s.class], ['Vai trò', TT.roleNames(s, data.batch).join(', ')], ['Đơn vị thực tập', s.company], ['Người liên hệ', s.contact], ['Email', s.email], ['Điện thoại', s.phone]].filter(([, v]) => v);
     return html`
       <header class="page-head"><div><h1>Kết quả</h1><p>${data.batch.name}</p></div></header>
-      ${marks(r.final, s.finalNote || (r.grade ? '' : 'Điểm hiện ra khi việc đầu tiên của bạn được chấm.'), { digits: 2, cls: 'final', extra: r.grade })}
+      ${marks(r.final, s.finalNote || (r.provisional ? 'Điểm tạm tính theo các việc đã chấm, chưa phải điểm cuối đợt.' : r.grade ? '' : 'Điểm hiện ra khi việc đầu tiên của bạn được chấm.'), { digits: 2, cls: 'final', extra: r.grade })}
       <dl class="figures"><div><dt>Hoàn thành</dt><dd>${r.count.done}/${r.total}</dd></div><div><dt>Giờ làm</dt><dd>${fmtNum(r.hours) || 0}</dd></div></dl>
+      ${TT.followViews.breakdown(r)}
       <section class="block"><h2>Thông tin của tôi</h2><dl class="info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl><p class="muted">Thông tin sai thì báo giảng viên phụ trách để sửa.</p></section>`;
   }
 
   TT.student = {
-    nav: [['viec', 'Việc của tôi'], ['nhat-ky', 'Nhật ký'], ['ket-qua', 'Kết quả']],
-    views: { viec: work, 'nhat-ky': journal, 'ket-qua': result },
+    nav: [['viec', 'Việc của tôi'], ['nhat-ky', 'Nhật ký tuần'], ['nhat-ky-ngay', 'Nhật ký ngày'], ['ket-qua', 'Kết quả']],
+    views: { viec: work, 'nhat-ky': (data, state) => TT.followViews.myWeeks(data, state), 'nhat-ky-ngay': journal, 'ket-qua': result },
     submitForm,
   };
 })(window.TT);

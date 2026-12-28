@@ -21,11 +21,13 @@
     Boolean(task.due) && task.due < today && a.status !== 'submitted' && a.status !== 'done';
   const isLateSubmit = (a, task) => Boolean(task.due && a.submittedAt && a.submittedAt.slice(0, 10) > task.due);
 
-  /** Tổng hợp của một sinh viên trong đợt. Điểm trung bình có hệ số, chỉ tính việc đã chấm. */
+  /** Tổng hợp của một sinh viên trong đợt. Điểm trung bình có hệ số, chỉ tính việc đã chấm.
+      Điểm tổng kết: điểm nhập riêng, rồi tới phiếu đánh giá đã đủ tiêu chí, rồi tới điểm trung bình (tạm tính). */
   function summarize(student, data, today = TT.today()) {
     const tasks = new Map(data.tasks.map((t) => [t.id, t]));
     const mine = data.assignments.filter((a) => a.mssv === student.mssv && tasks.has(a.taskId));
     const logs = data.logs.filter((l) => l.mssv === student.mssv);
+    const weeks = (data.weeks || []).filter((w) => w.mssv === student.mssv);
     const count = { todo: 0, doing: 0, submitted: 0, revise: 0, done: 0 };
     let sum = 0, weight = 0, overdue = 0, late = 0;
     for (const a of mine) {
@@ -40,13 +42,14 @@
       }
     }
     const average = weight ? Math.round((sum / weight) * 100) / 100 : null;
-    const final = hasScore(student.finalScore) ? Number(student.finalScore) : average;
+    const evaluation = TT.evaluate(student, data, average, today);
+    const override = hasScore(student.finalScore);
+    const final = override ? Number(student.finalScore) : evaluation.total ?? average;
     return {
-      student, count, total: mine.length, overdue, late, average, final,
+      student, count, total: mine.length, overdue, late, average, final, evaluation, override,
+      provisional: !override && !evaluation.complete && final !== null,
       grade: grade(final),
-      hours: logs.reduce((n, l) => n + (Number(l.hours) || 0), 0),
-      logCount: logs.length,
-      lastLog: logs.reduce((d, l) => (l.date > d ? l.date : d), ''),
+      hours: TT.hoursOf(logs, weeks),
     };
   }
 
@@ -103,6 +106,7 @@
       if ('status' in out && !(out.status in ENROL)) check.fail('Tình trạng không hợp lệ.');
       if ('email' in out) out.email = out.email.toLowerCase();
       if (Array.isArray(patch.roles)) out.roles = [...new Set(patch.roles.map(String))];
+      if (patch.evaluation) out.evaluation = check.evaluation(patch.evaluation);
       if ('finalScore' in patch) out.finalScore = check.score(patch.finalScore);
       return out;
     },

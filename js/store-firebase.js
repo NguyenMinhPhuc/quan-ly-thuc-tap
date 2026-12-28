@@ -61,6 +61,8 @@
 
     const T = (name) => db.collection(name);
     const rows = (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+    // Ngày nộp nhật ký tuần do máy chủ ghi, đổi sang chuỗi ISO như các bảng khác
+    const weekRow = (w) => ({ ...w, submittedAt: w.submittedAt?.toDate ? w.submittedAt.toDate().toISOString() : w.submittedAt });
     const now = () => new Date().toISOString();
     const email = () => auth.currentUser?.email.toLowerCase() || fail('Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
     const isAdmin = async () => (await T('admins').doc(email()).get()).exists;
@@ -87,7 +89,7 @@
     async function moveEmail(batchId, changes) {
       if (!changes.size) return [];
       const ops = [];
-      for (const table of ['assignments', 'logs']) {
+      for (const table of ['assignments', 'logs', 'weeks']) {
         for (const r of await inBatch(table, batchId)) if (changes.has(r.mssv)) ops.push(['update', table, r.id, { email: changes.get(r.mssv) }]);
       }
       return ops;
@@ -153,8 +155,11 @@
       },
       async loadBatch(batchId) {
         const own = !(await isAdmin());
-        const [batch, students, assignments, logs] = await Promise.all([
-          T('batches').doc(batchId).get(), inBatch('students', batchId, own), inBatch('assignments', batchId, own), inBatch('logs', batchId, own),
+        // Quy tắc Firestore cũ chưa có bảng weeks: phần còn lại của trang vẫn phải chạy
+        let weeksOff = false;
+        const loadWeeks = inBatch('weeks', batchId, own).catch((e) => { if (e.code !== 'permission-denied') throw e; weeksOff = true; return []; });
+        const [batch, students, assignments, logs, weeks] = await Promise.all([
+          T('batches').doc(batchId).get(), inBatch('students', batchId, own), inBatch('assignments', batchId, own), inBatch('logs', batchId, own), loadWeeks,
         ]);
         if (!batch.exists) fail('Không tìm thấy đợt thực tập.');
         if (own && !students.length) fail('Bạn không thuộc đợt thực tập này.');
@@ -165,13 +170,15 @@
           batch: { ...batch.data(), id: batch.id }, students: students.sort(TT.byName), assignments,
           tasks: tasks.sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.createdAt.localeCompare(b.createdAt)),
           logs: logs.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
+          weeks: weeks.map(weekRow).sort((a, b) => b.week.localeCompare(a.week)), weeksOff,
         };
       },
       async saveBatch({ id, ...input }) { await T('batches').doc(id).update(check.batch(input)); },
       async saveTeam(batchId, input) { await T('batches').doc(batchId).update(check.team(input)); },
+      async saveCriteria(batchId, list) { await T('batches').doc(batchId).update({ criteria: check.criteria(list) }); },
       async deleteBatch(id) {
         const ops = [];
-        for (const table of ['logs', 'assignments', 'tasks', 'students']) for (const r of await inBatch(table, id)) ops.push(['delete', table, r.id]);
+        for (const table of ['weeks', 'logs', 'assignments', 'tasks', 'students']) for (const r of await inBatch(table, id)) ops.push(['delete', table, r.id]);
         await commit([...ops, ['delete', 'batches', id]]);
       },
 
@@ -249,9 +256,19 @@
       },
       async deleteLog(id) { await T('logs').doc(id).delete(); },
 
+      async saveWeek(batchId, input) {
+        const fields = check.week(input);
+        const [[me], mine] = await Promise.all([inBatch('students', batchId, true), inBatch('weeks', batchId, true)]);
+        if (!me) fail('Bạn không thuộc đợt thực tập này.');
+        const id = TT.weekId(batchId, me.mssv, fields.week);
+        if (mine.some((w) => w.id === id)) await T('weeks').doc(id).update(fields);
+        else await T('weeks').doc(id).set({ batchId, mssv: me.mssv, email: email(), ...fields, submittedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      },
+
       async exportAll() {
         const out = { app: 'quan-ly-thuc-tap-firebase', version: 1, savedAt: now() };
         for (const table of ['batches', 'students', 'tasks', 'assignments', 'logs']) out[table] = rows(await T(table).get());
+        out.weeks = rows(await T('weeks').get()).map(weekRow);
         return JSON.stringify(out);
       },
     });

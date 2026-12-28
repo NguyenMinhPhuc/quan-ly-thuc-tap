@@ -9,7 +9,7 @@
   const { uid, clean, check } = TT;
 
   const PREFIX = 'qltt.';
-  const TABLES = ['users', 'batches', 'students', 'tasks', 'assignments', 'logs'];
+  const TABLES = ['users', 'batches', 'students', 'tasks', 'assignments', 'logs', 'weeks'];
   const SESSION = PREFIX + 'session';
 
   const read = (t) => JSON.parse(localStorage.getItem(PREFIX + t) || '[]');
@@ -103,18 +103,20 @@
       const u = need();
       const of = (t) => read(t).filter((x) => x.batchId === batchId);
       const batch = read('batches').find((b) => b.id === batchId) || fail('Không tìm thấy đợt thực tập.');
-      const data = { batch, students: of('students').sort(TT.byName), tasks: of('tasks'), assignments: of('assignments'), logs: of('logs') };
+      const data = { batch, students: of('students').sort(TT.byName), tasks: of('tasks'), assignments: of('assignments'), logs: of('logs'), weeks: of('weeks') };
       if (u.role !== 'admin') {
         const own = (x) => x.mssv === u.username;
         data.students = data.students.filter(own);
         if (!data.students.length) fail('Bạn không thuộc đợt thực tập này.');
         data.assignments = data.assignments.filter(own);
         data.logs = data.logs.filter(own);
+        data.weeks = data.weeks.filter(own);
         const ids = new Set(data.assignments.map((a) => a.taskId));
         data.tasks = data.tasks.filter((t) => ids.has(t.id));
       }
       data.tasks.sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.createdAt.localeCompare(b.createdAt));
       data.logs.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+      data.weeks.sort((a, b) => b.week.localeCompare(a.week));
       return data;
     },
     async saveBatch({ id, ...input }) {
@@ -128,9 +130,15 @@
       const fields = check.team(input);
       write('batches', read('batches').map((b) => (b.id === batchId ? { ...b, ...fields } : b)));
     },
+    /** Tiêu chí và trọng số của phiếu đánh giá cuối đợt. */
+    async saveCriteria(batchId, list) {
+      need('admin');
+      const criteria = check.criteria(list);
+      write('batches', read('batches').map((b) => (b.id === batchId ? { ...b, criteria } : b)));
+    },
     async deleteBatch(id) {
       need('admin');
-      for (const t of ['students', 'tasks', 'assignments', 'logs']) write(t, read(t).filter((x) => x.batchId !== id));
+      for (const t of ['students', 'tasks', 'assignments', 'logs', 'weeks']) write(t, read(t).filter((x) => x.batchId !== id));
       write('batches', read('batches').filter((b) => b.id !== id));
       const left = new Set(read('students').map((s) => s.mssv));
       write('users', read('users').filter((u) => u.role === 'admin' || left.has(u.username)));
@@ -231,6 +239,17 @@
       write('logs', read('logs').filter((l) => l.id !== id || l.mssv !== u.username));
     },
 
+    /** Mỗi tuần một nhật ký; nộp lại thì sửa bài cũ và giữ ngày nộp đầu tiên. */
+    async saveWeek(batchId, input) {
+      const u = need('student');
+      if (!read('students').some((s) => s.batchId === batchId && s.mssv === u.username)) fail('Bạn không thuộc đợt thực tập này.');
+      const fields = check.week(input);
+      const id = TT.weekId(batchId, u.username, fields.week);
+      const all = read('weeks');
+      const old = all.find((w) => w.id === id);
+      write('weeks', [...all.filter((w) => w.id !== id), { submittedAt: now(), ...old, ...fields, id, batchId, mssv: u.username }]);
+    },
+
     async exportAll() {
       need('admin');
       return JSON.stringify({ app: 'quan-ly-thuc-tap', version: 1, savedAt: now(), ...Object.fromEntries(TABLES.map((t) => [t, read(t)])) });
@@ -239,6 +258,7 @@
       if (!(await store.needsSetup())) need('admin');
       let d;
       try { d = JSON.parse(text); } catch { fail('File sao lưu bị hỏng.'); }
+      if (d && !d.weeks) d.weeks = []; // file sao lưu trước khi có nhật ký tuần
       if (!d || d.app !== 'quan-ly-thuc-tap' || !TABLES.every((t) => Array.isArray(d[t]))) fail('Đây không phải file sao lưu của công cụ này.');
       if (!d.users.some((u) => u.role === 'admin')) fail('File sao lưu không có tài khoản Admin.');
       TABLES.forEach((t) => write(t, d[t]));

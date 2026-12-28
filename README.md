@@ -2,8 +2,8 @@
 
 Công cụ quản lý thực tập nhiều đợt, viết bằng HTML, CSS và JavaScript thuần. Mở là chạy, không cần cài đặt hay build.
 
-- **Admin**: thả file danh sách để tạo đợt, giao việc, theo dõi tiến độ, chấm điểm, tổng hợp kết quả, xem thống kê và so sánh các đợt.
-- **Sinh viên**: xem việc của mình, nộp kết quả, ghi nhật ký, xem điểm và lời phê.
+- **Admin**: thả file danh sách để tạo đợt, giao việc, theo dõi tiến độ, xem cảnh báo sớm, chấm điểm, đánh giá cuối đợt, xem thống kê và so sánh các đợt.
+- **Sinh viên**: xem việc của mình, nộp kết quả, viết nhật ký tuần, xem điểm và lời phê.
 
 ## Hai chế độ lưu dữ liệu
 
@@ -29,7 +29,7 @@ npx -y firebase-tools@latest login
 npx -y firebase-tools@latest deploy --only auth,firestore:rules
 ```
 
-Lệnh này thay toàn bộ quy tắc Firestore đang có của project. Nếu project còn dùng cho ứng dụng khác, hãy gộp quy tắc trước.
+Mỗi khi `firestore.rules` thay đổi phải chạy lại lệnh này, GitHub Pages không tự làm. Lệnh thay toàn bộ quy tắc Firestore đang có của project. Nếu project còn dùng cho ứng dụng khác, hãy gộp quy tắc trước.
 
 **Đặt Admin (làm một lần):** trong Firebase Console, mở Firestore, tạo collection `admins`, thêm một document có Document ID là email của bạn, viết thường. Ứng dụng không cho ai tự thêm mình vào đây.
 
@@ -73,10 +73,19 @@ Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí).
 4. Điền khóa vào `ai.siteKey` trong `js/config.js`. Khóa này công khai được.
 5. Nên bật **Authenticated-users mode** trong **AI Logic > Settings** để chỉ người đã đăng nhập mới gọi được AI.
 
+## Nhật ký tuần, cảnh báo và phiếu đánh giá
+
+- **Nhật ký tuần:** tuần tính từ thứ Hai đến Chủ nhật. Tuần đầu hoặc tuần cuối có dưới 4 ngày trong đợt thì không phải nộp. Nhật ký ngày không bắt buộc; nội dung được điền sẵn vào nhật ký tuần. Nộp rồi vẫn sửa được, ngày nộp giữ nguyên.
+- **Cảnh báo:** chia hai mức "Cần liên hệ ngay" và "Nên nhắc", có nút soạn sẵn thư nhắc trong ứng dụng thư. Ngưỡng nằm ở `LIMITS` trong `js/followup.js`.
+- **Phiếu đánh giá:** ở trang Kết quả. Tiêu chí mặc định: kết quả công việc 60%, nhật ký tuần 10%, thái độ và kỷ luật 15%, kỹ năng làm việc và giao tiếp 15%. Sửa được cho từng đợt; đợt mới lấy lại từ đợt gần nhất.
+- **Xuất Excel:** một file `.xlsx` gồm trang tổng hợp và mỗi sinh viên một phiếu để in, ký.
+
 ## Cách tính
 
 - Điểm trung bình = tổng (điểm × hệ số) / tổng hệ số, chỉ tính việc đã hoàn thành và có điểm.
-- Điểm tổng kết lấy theo điểm trung bình, trừ khi Admin nhập điểm riêng trong hồ sơ.
+- Điểm nhật ký tuần = số tuần đã nộp / số tuần đã qua × 10.
+- Điểm tổng kết = tổng (điểm tiêu chí × trọng số), có khi mọi tiêu chí đã có điểm. Trước đó hiện điểm trung bình các việc và ghi là tạm tính. Điểm Admin nhập riêng trong hồ sơ luôn được ưu tiên.
+- Giờ làm: tuần có nhật ký tuần thì lấy số giờ ở đó, không thì cộng nhật ký ngày.
 - Xếp loại: từ 9 Xuất sắc, từ 8 Giỏi, từ 7 Khá, từ 5 Trung bình, dưới 5 Không đạt. Sửa ở `GRADES` trong `js/model.js`.
 
 ## Mã nguồn
@@ -85,6 +94,8 @@ Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí).
 |---|---|
 | `js/xlsx.js`, `js/roster.js` | Đọc file và nhận diện danh sách |
 | `js/model.js` | Trạng thái, điểm, tổng hợp, kiểm tra dữ liệu nhập |
+| `js/followup.js`, `js/views-followup.js` | Nhật ký tuần, cảnh báo, phiếu đánh giá |
+| `js/xlsx-write.js` | Ghi file Excel |
 | `js/team.js`, `js/views-team.js` | Vai trò, mẫu và cách tách việc |
 | `js/report.js`, `js/views-report.js` | Mẫu báo cáo, điểm AI, che thông tin cá nhân |
 | `js/ai.js` | Gọi Gemini qua Firebase AI Logic |

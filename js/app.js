@@ -4,7 +4,7 @@
   const { html, fullName } = TT;
   const { dialog, toast } = TT.ui;
   const root = document.getElementById('app');
-  const state = { user: null, batches: [], batchId: '', data: null, q: '', job: '', compare: null, grading: 0 };
+  const state = { user: null, batches: [], batchId: '', data: null, q: '', job: '', week: '', compare: null, grading: 0 };
   let store;
 
   const isAdmin = () => state.user.role === 'admin';
@@ -123,6 +123,7 @@
     async login(f) { await store.login(f.get('username'), f.get('password')); await start(); },
     async 'first-password'(f) { await store.changePassword(f.get('old'), f.get('next')); await start(); },
     async log(f) { await store.addLog(state.batchId, Object.fromEntries(f)); await refresh(); toast('Đã ghi nhật ký'); },
+    async week(f) { state.week = f.get('week'); await store.saveWeek(state.batchId, Object.fromEntries(f)); await refresh(); toast('Đã lưu nhật ký tuần'); },
   };
 
   /* ---------- Nhập danh sách ---------- */
@@ -141,7 +142,7 @@
         const from = batch || state.batches[0]; // đợt mới dùng lại vai trò và mẫu của đợt gần nhất
         const { students, roles } = TT.applyRosterRoles(roster.students, from);
         const base = TT.team(from);
-        const team = batch ? (roles && { roles }) : { roles: roles || base.roles, templates: base.templates };
+        const team = batch ? (roles && { roles }) : { roles: roles || base.roles, templates: base.templates, criteria: TT.criteriaOf(from) };
         done = await store.importRoster({ batchId, team, name: f.get('name'), start: f.get('start'), end: f.get('end') }, students);
         state.batchId = done.batchId;
         state.q = '';
@@ -354,7 +355,29 @@
         },
       });
     },
-    'export-results'() { TT.download(`ket-qua-${TT.slug(state.data.batch.name)}.csv`, TT.toCsv(TT.admin.resultRows(state.data))); },
+    'week-open'(el) {
+      const w = find('weeks', el.dataset.id);
+      const s = state.data.students.find((x) => x.mssv === w.mssv);
+      dialog({ title: `${fullName(s)}, tuần ${TT.fmtShort(w.week)} đến ${TT.fmtShort(TT.addDays(w.week, 6))}`, body: html`<p class="muted">${TT.followViews.weekMeta(w)}</p><div class="work">${TT.followViews.weekBody(w)}</div>` });
+    },
+    evaluate(el) {
+      const s = find('students', el.dataset.id);
+      dialog({
+        title: 'Phiếu đánh giá', submit: 'Lưu phiếu', body: TT.followViews.evaluationForm(s, state.data), onOpen: TT.followViews.wireEvaluation,
+        async onSubmit(f) {
+          await store.saveStudent(s.id, { evaluation: TT.followViews.readEvaluation(f, state.data.batch), finalNote: f.get('finalNote') });
+          await refresh();
+          toast('Đã lưu phiếu đánh giá');
+        },
+      });
+    },
+    'criteria-edit'() {
+      dialog({
+        title: 'Tiêu chí và trọng số', wide: true, submit: 'Lưu tiêu chí', body: TT.followViews.criteriaForm(state.data.batch), onOpen: TT.followViews.wireCriteria,
+        async onSubmit(f, form) { await store.saveCriteria(state.batchId, TT.followViews.readCriteria(form)); await refresh(); toast('Đã lưu tiêu chí'); },
+      });
+    },
+    'export-results'() { TT.download(`bang-diem-${TT.slug(state.data.batch.name)}.xlsx`, TT.toXlsx(TT.followViews.resultSheets(state.data))); },
 
     async start(el) {
       const a = find('assignments', el.dataset.id);
@@ -391,7 +414,8 @@
     try { await forms[name](new FormData(e.target)); } catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
   });
   document.addEventListener('change', (e) => {
-    if (e.target.matches('[data-batch-select]')) { state.batchId = e.target.value; state.q = ''; state.job = ''; guard(refresh); }
+    if (e.target.matches('[data-batch-select]')) { state.batchId = e.target.value; state.q = ''; state.job = ''; state.week = ''; guard(refresh); }
+    if (e.target.matches('[data-week]')) { state.week = e.target.value; draw(); }
     if (e.target.matches('[data-job]')) { state.job = e.target.value; draw(); }
     if (e.target.matches('[data-file]') && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; guard(() => importFile(f)); }
   });
