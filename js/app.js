@@ -1,0 +1,283 @@
+/* Điều phối: đăng nhập, chuyển trang, nối nút bấm với lớp lưu trữ. */
+(function (TT) {
+  'use strict';
+  const { html, fullName } = TT;
+  const { dialog, toast } = TT.ui;
+  const root = document.getElementById('app');
+  const state = { user: null, batches: [], batchId: '', data: null, q: '', compare: null };
+  let store;
+
+  const isAdmin = () => state.user.role === 'admin';
+  const area = () => (isAdmin() ? TT.admin : TT.student);
+  const route = () => {
+    const r = location.hash.replace(/^#\//, '');
+    return area().nav.some(([k]) => k === r) ? r : area().nav[0][0];
+  };
+  const go = (r) => { if (location.hash === '#/' + r) refresh(); else location.hash = '#/' + r; };
+  const put = (view) => { root.innerHTML = TT.render(view); };
+
+  /* ---------- Tải dữ liệu và vẽ ---------- */
+  async function refresh() {
+    state.batches = await store.listBatches();
+    if (!state.batches.some((b) => b.id === state.batchId)) state.batchId = state.batches[0]?.id || '';
+    state.data = state.batchId ? await store.loadBatch(state.batchId) : null;
+    state.compare = null;
+    if (isAdmin() && route() === 'thong-ke' && state.batches.length > 1) {
+      state.compare = await Promise.all(state.batches.map(async (batch) => {
+        const d = batch.id === state.batchId ? state.data : await store.loadBatch(batch.id);
+        return { batch, n: d.students.length, s: TT.batchStats(d) };
+      }));
+    }
+    draw();
+  }
+
+  function draw() {
+    const r = route();
+    let view;
+    if (isAdmin() && (r === 'dot' || !state.data)) view = TT.admin.batches(state);
+    else if (!state.data) view = TT.ui.empty('Bạn chưa có trong đợt thực tập nào', 'Hãy báo giảng viên phụ trách kiểm tra lại danh sách và email của bạn.');
+    else view = area().views[r](state.data, state);
+    put(html`
+      <aside><p class="brand">Sổ thực tập</p>
+        ${state.batches.length ? html`<label class="batch">Đợt<select data-batch-select>${state.batches.map((b) => html`<option value="${b.id}" ${b.id === state.batchId ? html`selected` : ''}>${b.name}</option>`)}</select></label>` : ''}
+        <nav>${area().nav.map(([k, label]) => html`<a href="#/${k}" ${k === r ? html`aria-current="page"` : ''}>${label}</a>`)}</nav>
+        <div class="who"><strong>${state.user.name}</strong><span>${isAdmin() ? 'Admin' : 'Sinh viên'}</span>
+        <button class="link" data-act="password">Đổi mật khẩu</button><button class="link" data-act="logout">Đăng xuất</button></div></aside>
+      <main id="main" tabindex="-1">${store.kind === 'local' ? html`<p class="notice">Chế độ dùng thử: dữ liệu chỉ nằm trong trình duyệt này, máy khác không thấy.</p>` : ''}${view}</main>`);
+  }
+
+  /* ---------- Đăng nhập ---------- */
+  const gate = (title, body) => put(html`<div class="gate"><div class="gate-card"><p class="brand">Sổ thực tập</p><h1>${title}</h1>${body}</div></div>`);
+
+  async function start() {
+    state.user = await store.me();
+    if (state.user) return state.user.mustChange ? askNewPassword() : refresh();
+    if (await store.needsSetup()) {
+      gate('Tạo tài khoản Admin', html`<p>Lần đầu mở công cụ trên trình duyệt này. Tài khoản Admin quản lý mọi đợt thực tập.</p>
+        <form data-form="setup"><label>Họ và tên<input name="name" autocomplete="name" autofocus></label><label>Tên đăng nhập<input name="username" autocomplete="username" autocapitalize="none"></label><label>Mật khẩu (ít nhất 8 ký tự)<input name="password" type="password" autocomplete="new-password"></label>
+        <p class="form-error" role="alert"></p><button class="primary">Tạo tài khoản</button></form><button class="link" data-act="restore">Khôi phục từ file sao lưu</button>`);
+      return;
+    }
+    const byEmail = store.loginBy === 'email';
+    gate('Đăng nhập', html`
+      ${store.loginGoogle ? html`<button class="wide-btn" data-act="google">Đăng nhập bằng Google</button><p class="or">hoặc dùng mật khẩu</p>` : ''}
+      <form data-form="login"><label>${byEmail ? 'Email trong danh sách thực tập' : 'Tên đăng nhập (sinh viên dùng MSSV)'}<input name="username" ${byEmail ? html`type="email"` : ''} autocomplete="username" autocapitalize="none" autofocus></label><label>Mật khẩu<input name="password" type="password" autocomplete="current-password"></label>
+      <p class="form-error" role="alert"></p><button class="primary">Đăng nhập</button></form>
+      ${store.sendPasswordLink ? html`<button class="link" data-act="password-link">Lần đầu đăng nhập hoặc quên mật khẩu</button>` : html`<p class="muted">Quên mật khẩu thì nhờ Admin cấp lại.</p>`}`);
+  }
+  function askNewPassword() {
+    gate('Đặt mật khẩu mới', html`<p>Chào ${state.user.name}. Hãy thay mật khẩu được cấp bằng mật khẩu của riêng bạn.</p>
+      <form data-form="first-password"><label>Mật khẩu được cấp<input name="old" type="password" autocomplete="current-password" autofocus></label><label>Mật khẩu mới (ít nhất 8 ký tự)<input name="next" type="password" autocomplete="new-password"></label>
+      <p class="form-error" role="alert"></p><button class="primary">Lưu mật khẩu</button></form>`);
+  }
+
+  const forms = {
+    async setup(f) { await store.setupAdmin(Object.fromEntries(f)); location.hash = '#/dot'; await start(); },
+    async login(f) { await store.login(f.get('username'), f.get('password')); await start(); },
+    async 'first-password'(f) { await store.changePassword(f.get('old'), f.get('next')); await start(); },
+    async log(f) { await store.addLog(state.batchId, Object.fromEntries(f)); await refresh(); toast('Đã ghi nhật ký'); },
+  };
+
+  /* ---------- Nhập danh sách ---------- */
+  async function importFile(file, batchId) {
+    const roster = TT.parseRoster(await TT.readTable(file));
+    if (store.loginBy === 'email') {
+      const noMail = roster.students.filter((s) => !s.email);
+      if (noMail.length) roster.warnings.push(`${noMail.length} bạn không có email nên chưa đăng nhập được: ${noMail.map(fullName).join(', ')}.`);
+    }
+    const batch = state.batches.find((b) => b.id === batchId);
+    let done;
+    const box = dialog({
+      title: batch ? 'Cập nhật danh sách' : 'Tạo đợt thực tập', wide: true, submit: batch ? 'Cập nhật' : 'Tạo đợt',
+      body: TT.admin.importForm(roster, batch),
+      async onSubmit(f) {
+        done = await store.importRoster({ batchId, name: f.get('name'), start: f.get('start'), end: f.get('end') }, roster.students);
+        state.batchId = done.batchId;
+        state.q = '';
+        go('sinh-vien');
+      },
+    });
+    box.addEventListener('close', () => {
+      if (!done) return;
+      toast(`Đã thêm ${done.added} và cập nhật ${done.updated} sinh viên`);
+      if (done.accounts.length || done.missing.length) showImportResult(done);
+    });
+  }
+  function showImportResult({ accounts, missing }) {
+    dialog({
+      title: accounts.length ? 'Tài khoản vừa tạo' : 'Đã cập nhật danh sách', wide: true,
+      body: html`${missing.length ? html`<p>${missing.length} bạn có trong đợt nhưng không có trong file mới, vẫn được giữ lại: ${missing.join(', ')}.</p>` : ''}
+        ${accounts.length ? html`<p>Mật khẩu chỉ hiện một lần. Tải về rồi gửi riêng cho từng bạn; mỗi bạn sẽ phải đổi khi đăng nhập lần đầu.</p>
+        <p><button type="button" class="primary" data-save>Tải danh sách tài khoản (CSV)</button></p>
+        <div class="table-wrap preview"><table><thead><tr><th>Họ và tên</th><th>Tên đăng nhập</th><th>Mật khẩu</th></tr></thead><tbody>${accounts.map((a) => html`<tr><td>${a.name}</td><td>${a.username}</td><td><code>${a.password}</code></td></tr>`)}</tbody></table></div>` : ''}`,
+      onOpen: (el) => el.querySelector('[data-save]')?.addEventListener('click', () =>
+        TT.download('tai-khoan-sinh-vien.csv', TT.toCsv([['Họ và tên', 'Tên đăng nhập', 'Mật khẩu'], ...accounts.map((a) => [a.name, a.username, a.password])]))),
+    });
+  }
+  const pickFile = (accept, fn) => {
+    const i = document.createElement('input');
+    i.type = 'file';
+    i.accept = accept;
+    i.onchange = () => i.files[0] && guard(() => fn(i.files[0]));
+    i.click();
+  };
+
+  /* ---------- Hành động ---------- */
+  const find = (table, id) => state.data[table].find((x) => x.id === id);
+  const confirmBox = (title, text, submit, fn) => dialog({ title, body: html`<p>${text}</p>`, submit, danger: true, onSubmit: fn });
+
+  function taskDialog(task) {
+    dialog({
+      title: task.id ? 'Sửa việc' : 'Giao việc', submit: task.id ? 'Lưu thay đổi' : 'Giao việc', body: TT.admin.taskForm(task, state.data),
+      onOpen: (el) => el.querySelector('[name=forAll]').addEventListener('change', (e) => { el.querySelector('.pick').hidden = e.target.checked; }),
+      async onSubmit(f) {
+        const forAll = f.has('forAll');
+        const mssvs = forAll ? state.data.students.map((s) => s.mssv) : f.getAll('mssv');
+        const lost = state.data.assignments.filter((a) => a.taskId === task.id && !mssvs.includes(a.mssv) && (a.result || a.link || TT.hasScore(a.score)));
+        if (lost.length && !window.confirm(`Bỏ giao sẽ xóa bài đã nộp của ${lost.length} bạn. Tiếp tục?`)) throw new Error('Chưa lưu thay đổi.');
+        await store.saveTask({ id: task.id, batchId: state.batchId, title: f.get('title'), desc: f.get('desc').trim(), due: f.get('due'), weight: f.get('weight'), forAll }, mssvs);
+        await refresh();
+        toast(task.id ? 'Đã lưu thay đổi' : 'Đã giao việc');
+      },
+    });
+  }
+
+  const actions = {
+    async logout() { await store.logout(); state.data = null; state.batchId = ''; await start(); },
+    async google() { await store.loginGoogle(); await start(); },
+    'password-link'() {
+      const typed = root.querySelector('[name=username]').value;
+      dialog({
+        title: 'Đặt mật khẩu qua email', submit: 'Gửi liên kết',
+        body: html`<p>Nhập email có trong danh sách thực tập. Bạn sẽ nhận một liên kết để đặt mật khẩu.</p><label>Email<input name="email" type="email" value="${typed}" autofocus></label>`,
+        async onSubmit(f) { await store.sendPasswordLink(f.get('email')); toast('Đã gửi liên kết, hãy xem cả mục thư rác'); },
+      });
+    },
+    password() {
+      dialog({
+        title: 'Đổi mật khẩu', submit: 'Đổi mật khẩu',
+        body: html`<label>Mật khẩu hiện tại<input name="old" type="password" autocomplete="current-password"></label><label>Mật khẩu mới (ít nhất 8 ký tự)<input name="next" type="password" autocomplete="new-password"></label>`,
+        async onSubmit(f) { await store.changePassword(f.get('old'), f.get('next')); toast('Đã đổi mật khẩu'); },
+      });
+    },
+
+    import(el) { pickFile('.xlsx,.csv', (file) => importFile(file, el.dataset.batch)); },
+    'batch-open'(el) { state.batchId = el.dataset.id; go('theo-doi'); },
+    'batch-edit'(el) {
+      const b = state.batches.find((x) => x.id === el.dataset.id);
+      dialog({
+        title: 'Sửa đợt thực tập', submit: 'Lưu thay đổi',
+        body: html`<label>Tên đợt<input name="name" value="${b.name}"></label><div class="grid2"><label>Ngày bắt đầu<input name="start" type="date" value="${b.start}"></label><label>Ngày kết thúc<input name="end" type="date" value="${b.end}"></label></div>`,
+        async onSubmit(f) { await store.saveBatch({ id: b.id, ...Object.fromEntries(f) }); await refresh(); toast('Đã lưu thay đổi'); },
+      });
+    },
+    'batch-delete'(el) {
+      const b = state.batches.find((x) => x.id === el.dataset.id);
+      confirmBox('Xóa đợt thực tập', `Xóa "${b.name}" cùng toàn bộ sinh viên, việc, điểm và nhật ký của đợt. Không khôi phục được nếu chưa sao lưu.`, 'Xóa đợt', async () => { await store.deleteBatch(b.id); await refresh(); toast('Đã xóa đợt'); });
+    },
+    async backup() { TT.download(`sao-luu-thuc-tap-${TT.today()}.json`, await store.exportAll(), 'application/json'); },
+    restore() {
+      pickFile('.json', async (file) => {
+        const text = await file.text();
+        confirmBox('Khôi phục dữ liệu', 'Toàn bộ dữ liệu hiện có trong trình duyệt này sẽ được thay bằng dữ liệu trong file.', 'Khôi phục', async () => { await store.restoreAll(text); await start(); toast('Đã khôi phục, hãy đăng nhập lại'); });
+      });
+    },
+
+    student(el) {
+      const s = find('students', el.dataset.id);
+      dialog({
+        title: fullName(s), wide: true, submit: 'Lưu hồ sơ', body: TT.admin.studentDetail(s, state.data),
+        async onSubmit(f) { await store.saveStudent(s.id, Object.fromEntries(f)); await refresh(); toast('Đã lưu hồ sơ'); },
+      });
+    },
+    'reset-pass'(el) {
+      confirmBox('Cấp lại mật khẩu', 'Mật khẩu cũ sẽ không dùng được nữa.', 'Cấp lại', async () => {
+        const a = await store.resetPassword(el.dataset.id);
+        dialog({ title: 'Mật khẩu mới', body: html`<p>${a.name}, tên đăng nhập ${a.username}</p><p><code class="big">${a.password}</code></p><p class="muted">Mật khẩu chỉ hiện một lần. Bạn này sẽ phải đổi khi đăng nhập.</p>` });
+      });
+    },
+
+    'task-new'() { taskDialog({ title: '', desc: '', due: '', weight: 1 }); },
+    'task-edit'(el) { taskDialog(find('tasks', el.dataset.id)); },
+    'task-delete'(el) {
+      const t = find('tasks', el.dataset.id);
+      confirmBox('Xóa việc', `Xóa "${t.title}" cùng bài nộp và điểm của việc này.`, 'Xóa việc', async () => { await store.deleteTask(t.id); await refresh(); toast('Đã xóa việc'); });
+    },
+    review(el) {
+      const a = find('assignments', el.dataset.id);
+      const task = find('tasks', a.taskId);
+      dialog({
+        title: task.title, submit: 'Lưu đánh giá', body: TT.admin.reviewForm(a, task, state.data.students.find((s) => s.mssv === a.mssv)),
+        async onSubmit(f) { await store.reviewWork(a.id, Object.fromEntries(f)); await refresh(); toast('Đã lưu đánh giá'); },
+      });
+    },
+    'export-results'() { TT.download(`ket-qua-${TT.slug(state.data.batch.name)}.csv`, TT.toCsv(TT.admin.resultRows(state.data))); },
+
+    async start(el) {
+      const a = find('assignments', el.dataset.id);
+      await store.submitWork(a.id, { status: 'doing', result: a.result, link: a.link });
+      await refresh();
+    },
+    submit(el) {
+      const a = find('assignments', el.dataset.id);
+      const task = find('tasks', a.taskId);
+      dialog({
+        title: task.title, submit: 'Nộp kết quả', body: TT.student.submitForm(a, task),
+        async onSubmit(f) { await store.submitWork(a.id, { status: 'submitted', ...Object.fromEntries(f) }); await refresh(); toast('Đã nộp kết quả'); },
+      });
+    },
+    'log-delete'(el) { confirmBox('Xóa nhật ký', 'Xóa ngày nhật ký này?', 'Xóa', async () => { await store.deleteLog(el.dataset.id); await refresh(); }); },
+  };
+
+  /* ---------- Sự kiện ---------- */
+  async function guard(fn) {
+    try { await fn(); } catch (e) { console.error(e); toast(e.message, true); }
+  }
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]');
+    if (el && actions[el.dataset.act]) { e.preventDefault(); guard(() => actions[el.dataset.act](el)); }
+  });
+  document.addEventListener('submit', async (e) => {
+    const name = e.target.dataset.form;
+    if (!name) return;
+    e.preventDefault();
+    const btn = e.target.querySelector('button.primary');
+    const err = e.target.querySelector('.form-error');
+    err.textContent = '';
+    btn.disabled = true;
+    try { await forms[name](new FormData(e.target)); } catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-batch-select]')) { state.batchId = e.target.value; state.q = ''; guard(refresh); }
+    if (e.target.matches('[data-file]') && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; guard(() => importFile(f)); }
+  });
+  document.addEventListener('input', (e) => {
+    if (!e.target.matches('[data-filter]')) return;
+    const at = e.target.selectionStart;
+    state.q = e.target.value;
+    draw();
+    const again = root.querySelector('[data-filter]');
+    again.focus();
+    again.setSelectionRange(at, at);
+  });
+  // Thả file ở bất kỳ đâu trong trang Admin cũng nhận, và không để trình duyệt mở file thay trang
+  document.addEventListener('dragover', (e) => { e.preventDefault(); root.querySelector('[data-drop]')?.classList.add('over'); });
+  document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) root.querySelector('[data-drop]')?.classList.remove('over'); });
+  document.addEventListener('drop', (e) => {
+    e.preventDefault();
+    root.querySelector('[data-drop]')?.classList.remove('over');
+    const file = e.dataTransfer.files[0];
+    if (file && state.user?.role === 'admin' && !document.querySelector('dialog')) guard(() => importFile(file));
+  });
+  window.addEventListener('hashchange', () => { if (state.user && !state.user.mustChange) { state.q = ''; guard(refresh).then(() => { document.getElementById('main')?.focus({ preventScroll: true }); window.scrollTo(0, 0); }); } });
+
+  (async () => {
+    try {
+      store = TT.store = window.TT_FIREBASE ? await TT.openFirebaseStore(window.TT_FIREBASE) : TT.localStore;
+      await start();
+    } catch (e) {
+      console.error(e);
+      gate('Chưa mở được công cụ', html`<p>${e.message}</p><button class="primary" onclick="location.reload()">Thử lại</button>`);
+    }
+  })();
+})(window.TT);

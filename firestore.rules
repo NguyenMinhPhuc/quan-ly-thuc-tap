@@ -1,0 +1,70 @@
+rules_version = '2';
+
+// Dán toàn bộ file này vào Firebase Console > Firestore Database > Rules rồi bấm Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(myEmail()));
+    }
+    // Dòng dữ liệu thuộc về người đang đăng nhập
+    function mine() {
+      return signedIn() && resource.data.email == myEmail();
+    }
+
+    // Danh sách Admin chỉ sửa được trong Firebase Console
+    match /admins/{email} {
+      allow get: if signedIn() && email == myEmail();
+    }
+
+    match /batches/{id} {
+      allow get: if signedIn();
+      allow list, write: if isAdmin();
+    }
+    match /tasks/{id} {
+      allow get: if signedIn();
+      allow list, write: if isAdmin();
+    }
+
+    match /students/{id} {
+      allow read: if mine() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /assignments/{id} {
+      allow read: if mine() || isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        mine()
+        && resource.data.status != 'done'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'link', 'submittedAt'])
+        && request.resource.data.status in ['doing', 'submitted']
+        && request.resource.data.result is string && request.resource.data.result.size() <= 20000
+        && request.resource.data.link is string && request.resource.data.link.size() <= 2000
+        && request.resource.data.submittedAt is string && request.resource.data.submittedAt.size() <= 30
+      );
+    }
+
+    match /logs/{id} {
+      allow read: if mine() || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['batchId', 'mssv', 'email', 'date', 'hours', 'content', 'issue', 'createdAt'])
+        && request.resource.data.email == myEmail()
+        && request.resource.data.batchId is string && request.resource.data.mssv is string
+        && get(/databases/$(database)/documents/students/$(request.resource.data.batchId + '_' + request.resource.data.mssv)).data.email == myEmail()
+        && request.resource.data.hours is number && request.resource.data.hours > 0 && request.resource.data.hours <= 24
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && request.resource.data.content is string && request.resource.data.content.size() <= 10000
+        && request.resource.data.issue is string && request.resource.data.issue.size() <= 10000
+        && request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 30;
+      allow delete: if mine() || isAdmin();
+      allow update: if isAdmin();
+    }
+  }
+}

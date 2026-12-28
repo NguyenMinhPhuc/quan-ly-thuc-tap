@@ -1,0 +1,140 @@
+/* Quy tắc nghiệp vụ: trạng thái, trễ hạn, điểm, tổng hợp. Không đụng đến giao diện hay nơi lưu. */
+(function (TT) {
+  'use strict';
+
+  const STATUS = {
+    todo: { label: 'Chưa làm', icon: '○' },
+    doing: { label: 'Đang làm', icon: '…' },
+    submitted: { label: 'Chờ duyệt', icon: '▲' },
+    revise: { label: 'Cần sửa', icon: '↺' },
+    done: { label: 'Hoàn thành', icon: '✓' },
+  };
+  const ENROL = { active: 'Đang thực tập', finished: 'Đã hoàn thành', stopped: 'Đã dừng' };
+  const GRADES = [[9, 'Xuất sắc'], [8, 'Giỏi'], [7, 'Khá'], [5, 'Trung bình'], [0, 'Không đạt']];
+
+  const hasScore = (v) => v !== null && v !== undefined && v !== '';
+  const grade = (score) => (hasScore(score) ? GRADES.find(([min]) => score >= min)[1] : '');
+  const fullName = (s) => `${s.lastName} ${s.firstName}`.trim();
+  const byName = (a, b) => a.firstName.localeCompare(b.firstName, 'vi') || a.lastName.localeCompare(b.lastName, 'vi');
+
+  const isOverdue = (a, task, today = TT.today()) =>
+    Boolean(task.due) && task.due < today && a.status !== 'submitted' && a.status !== 'done';
+  const isLateSubmit = (a, task) => Boolean(task.due && a.submittedAt && a.submittedAt.slice(0, 10) > task.due);
+
+  /** Tổng hợp của một sinh viên trong đợt. Điểm trung bình có hệ số, chỉ tính việc đã chấm. */
+  function summarize(student, data, today = TT.today()) {
+    const tasks = new Map(data.tasks.map((t) => [t.id, t]));
+    const mine = data.assignments.filter((a) => a.mssv === student.mssv && tasks.has(a.taskId));
+    const logs = data.logs.filter((l) => l.mssv === student.mssv);
+    const count = { todo: 0, doing: 0, submitted: 0, revise: 0, done: 0 };
+    let sum = 0, weight = 0, overdue = 0, late = 0;
+    for (const a of mine) {
+      const t = tasks.get(a.taskId);
+      count[a.status]++;
+      if (isOverdue(a, t, today)) overdue++;
+      if (isLateSubmit(a, t)) late++;
+      if (a.status === 'done' && hasScore(a.score)) {
+        const w = Number(t.weight) || 1;
+        sum += Number(a.score) * w;
+        weight += w;
+      }
+    }
+    const average = weight ? Math.round((sum / weight) * 100) / 100 : null;
+    const final = hasScore(student.finalScore) ? Number(student.finalScore) : average;
+    return {
+      student, count, total: mine.length, overdue, late, average, final,
+      grade: grade(final),
+      hours: logs.reduce((n, l) => n + (Number(l.hours) || 0), 0),
+      logCount: logs.length,
+      lastLog: logs.reduce((d, l) => (l.date > d ? l.date : d), ''),
+    };
+  }
+
+  function batchStats(data, today = TT.today()) {
+    const rows = data.students.map((s) => summarize(s, data, today));
+    const count = { todo: 0, doing: 0, submitted: 0, revise: 0, done: 0 };
+    rows.forEach((r) => Object.keys(count).forEach((k) => { count[k] += r.count[k]; }));
+    const finals = rows.map((r) => r.final).filter((x) => x !== null);
+    const total = rows.reduce((n, r) => n + r.total, 0);
+    return {
+      rows, count, total,
+      overdue: rows.reduce((n, r) => n + r.overdue, 0),
+      hours: rows.reduce((n, r) => n + r.hours, 0),
+      average: finals.length ? finals.reduce((a, b) => a + b, 0) / finals.length : null,
+      graded: finals.length,
+      donePct: total ? Math.round((count.done / total) * 100) : 0,
+    };
+  }
+
+  function groupCount(items, key) {
+    const m = new Map();
+    items.forEach((x) => { const k = x[key] || 'Không ghi'; m.set(k, (m.get(k) || 0) + 1); });
+    return [...m].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label, 'vi'));
+  }
+
+  /** Tạo dòng giao việc cho từng sinh viên, bỏ qua những bạn đã được giao. */
+  function newAssignments(tasks, students, existing) {
+    const have = new Set(existing.map((a) => a.id));
+    return tasks.flatMap((t) => students.map((s) => ({
+      id: `${t.id}_${s.mssv}`, taskId: t.id, batchId: t.batchId, mssv: s.mssv, email: s.email || '',
+      status: 'todo', result: '', link: '', submittedAt: '', score: null, feedback: '',
+    }))).filter((a) => !have.has(a.id));
+  }
+
+  /* Kiểm tra dữ liệu nhập, dùng chung cho mọi nơi lưu. Hợp lệ thì trả về dữ liệu đã làm sạch. */
+  const { clean } = TT;
+  const text = (v) => String(v ?? '').trim();
+  const check = {
+    fail(msg) { throw new Error(msg); },
+    password(p) { if (String(p || '').length < 8) check.fail('Mật khẩu cần ít nhất 8 ký tự.'); },
+    score(v) {
+      if (!hasScore(v)) return null;
+      const n = Number(String(v).replace(',', '.'));
+      return n >= 0 && n <= 10 ? n : check.fail('Điểm phải từ 0 đến 10.');
+    },
+    batch({ name, start, end }) {
+      if (!clean(name)) check.fail('Đợt thực tập cần có tên.');
+      if (start && end && end < start) check.fail('Ngày kết thúc phải sau ngày bắt đầu.');
+      return { name: clean(name), start: start || '', end: end || '' };
+    },
+    student(patch) {
+      const out = {};
+      for (const k of ['status', 'finalNote', 'email', 'phone', 'company', 'contact']) if (k in patch) out[k] = text(patch[k]);
+      if ('status' in out && !(out.status in ENROL)) check.fail('Tình trạng không hợp lệ.');
+      if ('email' in out) out.email = out.email.toLowerCase();
+      if ('finalScore' in patch) out.finalScore = check.score(patch.finalScore);
+      return out;
+    },
+    task(task, mssvs) {
+      if (!clean(task.title)) check.fail('Việc cần có tên.');
+      if (!mssvs.length) check.fail('Chọn ít nhất một sinh viên để giao.');
+      const weight = Number(task.weight);
+      if (!(weight > 0)) check.fail('Hệ số phải lớn hơn 0.');
+      return { ...task, title: clean(task.title), weight };
+    },
+    work({ status, result, link }, old) {
+      if (old.status === 'done') check.fail('Việc này đã được duyệt nên không sửa được nữa.');
+      if (!['doing', 'submitted'].includes(status)) check.fail('Trạng thái không hợp lệ.');
+      const out = { status, result: text(result), link: text(link), submittedAt: old.submittedAt };
+      if (out.link && !TT.safeUrl(out.link)) check.fail('Liên kết phải bắt đầu bằng http:// hoặc https://');
+      if (status === 'submitted') {
+        if (!out.result && !out.link) check.fail('Hãy ghi kết quả hoặc dán liên kết trước khi nộp.');
+        out.submittedAt = new Date().toISOString();
+      }
+      return out;
+    },
+    review({ status, score, feedback }) {
+      if (!(status in STATUS)) check.fail('Trạng thái không hợp lệ.');
+      return { status, score: check.score(score), feedback: text(feedback) };
+    },
+    log({ date, hours, content, issue }) {
+      const h = Number(hours);
+      if (!date) check.fail('Chọn ngày làm việc.');
+      if (!(h > 0 && h <= 24)) check.fail('Số giờ phải lớn hơn 0 và không quá 24.');
+      if (!text(content)) check.fail('Hãy ghi việc đã làm.');
+      return { date, hours: h, content: text(content), issue: text(issue) };
+    },
+  };
+
+  Object.assign(TT, { newAssignments, check, STATUS, ENROL, GRADES, hasScore, grade, fullName, byName, isOverdue, isLateSubmit, summarize, batchStats, groupCount });
+})(window.TT);

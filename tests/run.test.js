@@ -1,0 +1,79 @@
+/* Chạy: node --test tests/*.test.js  (không cần cài thêm gì) */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+globalThis.window = globalThis;
+for (const f of ['util', 'xlsx', 'roster', 'model']) {
+  (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'));
+}
+const TT = globalThis.TT;
+const sheet = (rows) => [{ name: 'S', rows }];
+
+test('đọc danh sách có dòng tiêu đề phía trên và tên cột dài', () => {
+  const r = TT.parseRoster(sheet([
+    ['TRƯỜNG'], [], ['', '', 'DANH SÁCH THỰC TẬP'],
+    ['STT', 'Email Address', 'Đợt thực tập', 'Khóa', 'Lớp', 'Mã số sinh viên (MSSV)', 'Họ và tên đệm của sinh viên', 'Tên sinh viên', 'Số điện thoại (Zalo)', 'Loại đơn vị thực tập', 'Tên CTY', 'Thông tin liên hệ'],
+    ['1', 'An@Example.com', 'Tháng 01.2027', 'K2023', '23CT1', '990000001', 'Trần  Văn ', 'An', '900000001', 'Trong trường', 'CLB', 'Thầy A'],
+  ]));
+  assert.equal(r.batchName, 'Tháng 01.2027');
+  assert.equal(r.start, '2027-01-01');
+  assert.deepEqual(r.students[0], {
+    mssv: '990000001', lastName: 'Trần Văn', firstName: 'An', email: 'an@example.com', phone: '0900000001', cohort: 'K2023', class: '23CT1',
+    unitType: 'Trong trường', company: 'CLB', contact: 'Thầy A', extra: {},
+  });
+});
+
+test('cột đổi thứ tự, họ tên gộp chung, giữ lại cột lạ', () => {
+  const r = TT.parseRoster(sheet([['Họ và tên', 'MSSV', 'Ghi chú'], ['Lê Thị Bình', 'sv01', 'Ca sáng']]));
+  assert.equal(r.students[0].lastName, 'Lê Thị');
+  assert.equal(r.students[0].firstName, 'Bình');
+  assert.equal(r.students[0].mssv, 'SV01');
+  assert.deepEqual(r.students[0].extra, { 'Ghi chú': 'Ca sáng' });
+});
+
+test('cảnh báo trùng MSSV và thiếu MSSV, báo lỗi khi không có tiêu đề', () => {
+  const r = TT.parseRoster(sheet([['MSSV', 'Họ và tên'], ['001', 'A B'], ['001', 'A C'], ['', 'D E']]));
+  assert.equal(r.students.length, 1);
+  assert.equal(r.students[0].firstName, 'C');
+  assert.equal(r.warnings.length, 2);
+  assert.throws(() => TT.parseRoster(sheet([['a', 'b']])), /tiêu đề/);
+});
+
+test('csv: dấu chấm phẩy, dấu nháy, xuống dòng trong ô', () => {
+  assert.deepEqual(TT.parseCsv('\uFEFFa;b\r\n"x;""1""\n2";y'), [['a', 'b'], ['x;"1"\n2', 'y']]);
+});
+
+test('xuất csv chặn công thức và html được escape', () => {
+  assert.equal(TT.toCsv([['=1+1', 'a,b']]), '\uFEFF\'=1+1,"a,b"');
+  assert.equal(String(TT.html`<b>${'<i>'}</b>`), '<b>&lt;i&gt;</b>');
+  assert.equal(TT.safeUrl('javascript:alert(1)'), '');
+});
+
+test('điểm trung bình có hệ số, trễ hạn, điểm tổng kết nhập tay', () => {
+  const s = { mssv: '1', finalScore: null };
+  const data = {
+    tasks: [{ id: 'a', due: '2027-01-05', weight: 1 }, { id: 'b', due: '2027-01-05', weight: 2 }, { id: 'c', due: '2027-01-05', weight: 1 }],
+    assignments: [
+      { taskId: 'a', mssv: '1', status: 'done', score: 6, submittedAt: '2027-01-04T01:00:00Z' },
+      { taskId: 'b', mssv: '1', status: 'done', score: 9, submittedAt: '2027-01-07T01:00:00Z' },
+      { taskId: 'c', mssv: '1', status: 'todo', score: null, submittedAt: '' },
+    ],
+    logs: [{ mssv: '1', date: '2027-01-03', hours: 4 }, { mssv: '2', date: '2027-01-03', hours: 9 }],
+  };
+  const r = TT.summarize(s, data, '2027-01-10');
+  assert.equal(r.average, 8);
+  assert.equal(r.grade, 'Giỏi');
+  assert.equal(r.late, 1);
+  assert.equal(r.overdue, 1);
+  assert.equal(r.hours, 4);
+  assert.equal(TT.summarize({ ...s, finalScore: 0 }, data, '2027-01-10').grade, 'Không đạt');
+});
+
+test('kiểm tra dữ liệu nhập', () => {
+  assert.equal(TT.check.score('8,5'), 8.5);
+  assert.throws(() => TT.check.score('11'), /0 đến 10/);
+  assert.throws(() => TT.check.work({ status: 'submitted', result: ' ' }, { status: 'doing' }), /trước khi nộp/);
+  assert.throws(() => TT.check.work({ status: 'doing' }, { status: 'done' }), /đã được duyệt/);
+});
