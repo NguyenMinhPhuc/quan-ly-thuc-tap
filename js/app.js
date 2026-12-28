@@ -61,7 +61,7 @@
     const byEmail = store.loginBy === 'email';
     gate('Đăng nhập', html`<form data-form="login"><label>${byEmail ? 'Email trong danh sách thực tập' : 'Tên đăng nhập (sinh viên dùng MSSV)'}<input name="username" ${byEmail ? html`type="email"` : ''} autocomplete="username" autocapitalize="none" autofocus></label><label>Mật khẩu<input name="password" type="password" autocomplete="current-password"></label>
       <p class="form-error" role="alert"></p><button class="primary">Đăng nhập</button></form>
-      ${store.sendPasswordLink ? html`<button class="link" data-act="password-link">Lần đầu đăng nhập hoặc quên mật khẩu</button>` : html`<p class="muted">Quên mật khẩu thì nhờ Admin cấp lại.</p>`}`);
+      ${store.sendPasswordLink ? html`<button class="link" data-act="password-link">Lần đầu đăng nhập hoặc quên mật khẩu</button><button class="link" data-act="have-link">Tôi đã có liên kết trong thư</button>` : html`<p class="muted">Quên mật khẩu thì nhờ Admin cấp lại.</p>`}`);
   }
   function askNewPassword() {
     gate('Đặt mật khẩu mới', html`<p>Chào ${state.user.name}. Hãy thay mật khẩu được cấp bằng mật khẩu của riêng bạn.</p>
@@ -69,7 +69,28 @@
       <p class="form-error" role="alert"></p><button class="primary">Lưu mật khẩu</button></form>`);
   }
 
+  /** Bước hai của lần đầu đăng nhập. code có sẵn khi mở trang từ liên kết, không có thì người dùng dán liên kết. */
+  function askLink({ code = '', sent = '' } = {}) {
+    state.actionCode = code;
+    gate(code ? 'Đặt mật khẩu' : 'Dán liên kết trong thư', html`
+      ${sent ? html`<p>Đã gửi thư tới <strong>${sent}</strong>.</p>` : ''}
+      ${code ? html`<p>Đặt mật khẩu bạn sẽ dùng để đăng nhập.</p>` : html`<ol class="steps">
+        <li>Mở thư mới nhất có tiêu đề "Đặt lại mật khẩu". Không thấy thì tìm trong mục Thư rác.</li>
+        <li>Đừng bấm liên kết. Bấm chuột phải vào nó (trên điện thoại thì nhấn giữ) và chọn sao chép địa chỉ liên kết.</li>
+        <li>Dán vào ô dưới đây và đặt mật khẩu.</li></ol>`}
+      <form data-form="use-link">${code ? '' : html`<label>Liên kết trong thư<input name="link" autocomplete="off" placeholder="https://" autofocus></label>`}
+      <label>Mật khẩu mới (ít nhất 8 ký tự)<input name="password" type="password" autocomplete="new-password"></label>
+      <p class="form-error" role="alert"></p><button class="primary">Đặt mật khẩu và đăng nhập</button></form>
+      <button class="link" data-act="back-login">Quay lại đăng nhập</button>`);
+  }
+
   const forms = {
+    async 'use-link'(f) {
+      const { mode, code } = state.actionCode ? { mode: 'resetPassword', code: state.actionCode } : TT.actionCode(f.get('link'));
+      if (!code || mode !== 'resetPassword') throw new Error('Đây chưa phải liên kết đặt mật khẩu. Hãy sao chép trọn địa chỉ liên kết trong thư.');
+      await store.usePasswordLink(code, f.get('password'));
+      await start();
+    },
     async setup(f) { await store.setupAdmin(Object.fromEntries(f)); location.hash = '#/dot'; await start(); },
     async login(f) { await store.login(f.get('username'), f.get('password')); await start(); },
     async 'first-password'(f) { await store.changePassword(f.get('old'), f.get('next')); await start(); },
@@ -147,9 +168,11 @@
       dialog({
         title: 'Đặt mật khẩu qua email', submit: 'Gửi liên kết',
         body: html`<p>Nhập email có trong danh sách thực tập. Bạn sẽ nhận một liên kết để đặt mật khẩu.</p><label>Email<input name="email" type="email" value="${typed}" autofocus></label>`,
-        async onSubmit(f) { await store.sendPasswordLink(f.get('email')); toast('Đã gửi liên kết, hãy xem cả mục thư rác'); },
+        async onSubmit(f) { await store.sendPasswordLink(f.get('email')); askLink({ sent: f.get('email').trim() }); },
       });
     },
+    'have-link'() { askLink(); },
+    async 'back-login'() { await start(); },
     password() {
       dialog({
         title: 'Đổi mật khẩu', submit: 'Đổi mật khẩu',
@@ -271,7 +294,10 @@
   (async () => {
     try {
       store = TT.store = window.TT_FIREBASE ? await TT.openFirebaseStore(window.TT_FIREBASE) : TT.localStore;
-      await start();
+      const { mode, code } = TT.actionCode(location.search);
+      if (code) history.replaceState(null, '', location.pathname);
+      if (code && mode === 'resetPassword' && store.usePasswordLink) askLink({ code });
+      else await start();
     } catch (e) {
       console.error(e);
       gate('Chưa mở được công cụ', html`<p>${e.message}</p><button class="primary" onclick="location.reload()">Thử lại</button>`);

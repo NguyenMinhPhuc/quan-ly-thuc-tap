@@ -33,7 +33,7 @@ Lệnh này thay toàn bộ quy tắc Firestore đang có của project. Nếu p
 
 **Đặt Admin (làm một lần):** trong Firebase Console, mở Firestore, tạo collection `admins`, thêm một document có Document ID là email của bạn, viết thường. Ứng dụng không cho ai tự thêm mình vào đây.
 
-**Đăng nhập lần đầu** (cả Admin và sinh viên): bấm "Lần đầu đăng nhập hoặc quên mật khẩu", nhập email, rồi đặt mật khẩu qua liên kết trong thư. Sinh viên phải dùng đúng email trong file danh sách. Email chưa xác minh thì không vào được, nên người khác không thể mạo danh.
+**Đăng nhập lần đầu** (cả Admin và sinh viên): bấm "Lần đầu đăng nhập hoặc quên mật khẩu", nhập email, sao chép liên kết trong thư rồi dán vào trang để đặt mật khẩu. Không bấm thẳng vào liên kết: thư của project này gửi liên kết với `apiKey` trống nên trang mặc định của Firebase báo "The selected page mode is invalid". Sinh viên phải dùng đúng email trong file danh sách. Email chưa xác minh thì không vào được, nên người khác không thể mạo danh.
 
 Cấu hình trong `js/config.js` không phải mật khẩu; quyền truy cập do `firestore.rules` quyết định.
 

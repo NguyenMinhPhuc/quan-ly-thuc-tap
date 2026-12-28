@@ -25,6 +25,10 @@
     'auth/user-not-found': 'Sai email hoặc mật khẩu.',
     'auth/missing-password': 'Hãy nhập mật khẩu.',
     'auth/invalid-email': 'Email chưa đúng định dạng.',
+    'auth/invalid-action-code': 'Liên kết không đúng hoặc đã dùng rồi. Hãy xin liên kết mới và dùng thư mới nhất.',
+    'auth/expired-action-code': 'Liên kết đã hết hạn. Hãy xin liên kết mới.',
+    'auth/weak-password': 'Mật khẩu quá yếu. Hãy đặt mật khẩu dài hơn.',
+    'auth/password-does-not-meet-requirements': 'Mật khẩu chưa đủ mạnh theo quy định của hệ thống.',
     'auth/too-many-requests': 'Thử quá nhiều lần. Hãy đợi vài phút rồi thử lại.',
     'auth/operation-not-allowed': 'Cách đăng nhập này chưa được bật trong Firebase Authentication.',
     'auth/network-request-failed': 'Không kết nối được mạng.',
@@ -112,6 +116,14 @@
           await auth.signOut();
         } catch (e) { if (e.code !== 'auth/email-already-in-use') throw e; }
         await auth.sendPasswordResetEmail(address);
+      },
+      /** Đặt mật khẩu ngay trong trang này: trang mặc định của Firebase báo lỗi khi liên kết thiếu apiKey. */
+      async usePasswordLink(code, password) {
+        check.password(password);
+        const address = await auth.verifyPasswordResetCode(code);
+        await auth.confirmPasswordReset(code, password);
+        await auth.signInWithEmailAndPassword(address, password);
+        await requireVerified();
       },
       async logout() { await auth.signOut(); },
       async me() {
