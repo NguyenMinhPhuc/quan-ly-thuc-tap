@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 globalThis.window = globalThis;
-for (const f of ['util', 'xlsx', 'roster', 'model', 'team', 'report']) {
+for (const f of ['util', 'xlsx', 'roster', 'xlsx-write', 'model', 'followup', 'team', 'report']) {
   (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'));
 }
 const TT = globalThis.TT;
@@ -54,6 +54,7 @@ test('xuất csv chặn công thức và html được escape', () => {
 test('điểm trung bình có hệ số, trễ hạn, điểm tổng kết nhập tay', () => {
   const s = { mssv: '1', finalScore: null };
   const data = {
+    batch: { start: '2027-01-01' },
     tasks: [{ id: 'a', due: '2027-01-05', weight: 1 }, { id: 'b', due: '2027-01-05', weight: 2 }, { id: 'c', due: '2027-01-05', weight: 1 }],
     assignments: [
       { taskId: 'a', mssv: '1', status: 'done', score: 6, submittedAt: '2027-01-04T01:00:00Z' },
@@ -170,4 +171,57 @@ test('đếm số ngày còn lại qua ranh giới tháng, năm', () => {
   assert.equal(TT.daysBetween('2026-12-28', '2027-01-03'), 6);
   assert.equal(TT.daysBetween('2027-01-03', '2027-01-03'), 0);
   assert.equal(TT.daysBetween('2027-03-01', '2027-02-27'), -2);
+});
+
+test('tuần: từ thứ Hai, bỏ tuần đầu quá ngắn, dừng ở cuối đợt', () => {
+  assert.equal(TT.monday('2027-01-10'), '2027-01-04');
+  const ids = (batch, today) => TT.weeksOf(batch, today).map((w) => w.id);
+  assert.deepEqual(ids({ start: '2027-01-01' }, '2027-01-03'), []);
+  assert.deepEqual(ids({ start: '2027-01-01' }, '2027-01-12'), ['2027-01-04', '2027-01-11']);
+  assert.deepEqual(ids({ start: '2027-01-06', end: '2027-01-19' }, '2027-03-01'), ['2027-01-04', '2027-01-11']);
+  assert.equal(TT.weeksOf({ start: '2027-01-04' }, '2027-01-10')[0].ended, false);
+});
+
+test('nhật ký tuần: kiểm tra dữ liệu, giờ không cộng trùng với nhật ký ngày', () => {
+  const ok = { week: '2027-01-04', done: 'a', issue: '', next: 'b', hours: '20,5' };
+  assert.equal(TT.check.week(ok, '2027-01-05').hours, 20.5);
+  assert.throws(() => TT.check.week({ ...ok, week: '2027-01-05' }, '2027-01-05'), /chọn tuần/);
+  assert.throws(() => TT.check.week(ok, '2027-01-03'), /chưa bắt đầu/);
+  assert.throws(() => TT.check.week({ ...ok, hours: '' }, '2027-01-05'), /Số giờ/);
+  const logs = [{ date: '2027-01-04', hours: 4 }, { date: '2027-01-12', hours: 3 }];
+  assert.equal(TT.hoursOf(logs, [{ week: '2027-01-04', hours: 20 }]), 23);
+});
+
+const base = (over = {}) => ({
+  batch: { start: '2027-01-04', end: '2027-03-28' }, students: [{ mssv: '1', status: 'active', firstName: 'A', lastName: '' }],
+  tasks: [{ id: 'a', title: 'A', due: '2027-01-10', weight: 1 }], assignments: [], logs: [], weeks: [], ...over,
+});
+const wk = (week, issue = '') => ({ mssv: '1', week, issue, hours: 1, submittedAt: `${week}T05:00:00.000Z` });
+
+test('cảnh báo: mức độ theo ngưỡng, bạn theo kịp thì không có', () => {
+  assert.deepEqual(TT.alerts(base(), '2027-01-06'), []);
+  const a = (status) => [{ taskId: 'a', mssv: '1', status, submittedAt: '' }];
+  const soon = TT.alerts(base({ assignments: a('todo'), weeks: [wk('2027-01-04')] }), '2027-01-09')[0];
+  assert.equal(soon.now, false);
+  assert.match(soon.items[0].text, /Còn 1 ngày/);
+  const late = TT.alerts(base({ assignments: a('doing') }), '2027-01-20')[0];
+  assert.equal(late.now, true);
+  assert.deepEqual(late.items.map((x) => x.text), ['Quá hạn 10 ngày: A', 'Chưa cập nhật gì từ đầu đợt (16 ngày)', 'Thiếu nhật ký tuần 1, 2']);
+  assert.match(TT.alerts(base({ weeks: [wk('2027-01-04', 'Kẹt')] }), '2027-01-08')[0].items[0].text, /Kẹt/);
+  assert.deepEqual(TT.alerts(base({ students: [{ mssv: '1', status: 'stopped' }] }), '2027-02-20'), []);
+});
+
+test('phiếu đánh giá: tổng theo trọng số khi đủ tiêu chí, trước đó là tạm tính', () => {
+  const assignments = [{ taskId: 'a', mssv: '1', status: 'done', score: 8, submittedAt: '' }];
+  const data = base({ assignments, weeks: [wk('2027-01-04')] });
+  const s = data.students[0];
+  const part = TT.summarize(s, data, '2027-01-18');
+  assert.equal(part.provisional, true);
+  assert.equal(part.final, 8);
+  const full = TT.summarize({ ...s, evaluation: { attitude: 10, skill: 6 } }, data, '2027-01-18');
+  assert.equal(full.final, 7.7); // 8*0.6 + 5*0.1 + 10*0.15 + 6*0.15
+  assert.equal(full.provisional, false);
+  assert.equal(TT.summarize({ ...s, finalScore: 9, evaluation: { attitude: 10, skill: 6 } }, data, '2027-01-18').final, 9);
+  assert.deepEqual(TT.check.evaluation({ a: '8,5', b: '', c: 0 }), { a: 8.5, c: 0 });
+  assert.throws(() => TT.check.criteria([{ name: 'A', weight: 90, source: 'manual' }]), /100%/);
 });

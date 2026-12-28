@@ -3,6 +3,7 @@
   'use strict';
   const { html, STATUS, ENROL, fullName, fmtDate, fmtShort, fmtNum, charts } = TT;
   const { chip, options, empty, link, due } = TT.ui;
+  const follow = TT.followViews;
 
   const nameLink = (s) => html`<button class="link" data-act="student" data-id="${s.id}">${fullName(s)}</button>`;
   const matches = (s, q) => !q || TT.plain(`${fullName(s)} ${s.mssv} ${s.class} ${s.email}`).includes(TT.plain(q));
@@ -17,10 +18,7 @@
     const st = TT.batchStats(data);
     const byId = new Map(data.assignments.map((a) => [a.id, a]));
     const active = data.students.filter((s) => s.status === 'active');
-    const quietDate = TT.addDays(TT.today(), -7);
-    const started = !data.batch.start || data.batch.start <= quietDate;
-    const ended = data.batch.end && data.batch.end < TT.today();
-    const quiet = started && !ended ? st.rows.filter((r) => r.student.status === 'active' && r.lastLog < quietDate) : [];
+    const care = TT.alerts(data);
     const waiting = data.assignments.filter((a) => a.status === 'submitted').sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
     const taskOf = new Map(data.tasks.map((t) => [t.id, t]));
     const studentOf = new Map(data.students.map((s) => [s.mssv, s]));
@@ -52,8 +50,8 @@
           ${TT.ai.ready && waiting.length ? html`<p class="actions">${state.grading ? html`<span class="muted" role="status">AI đang chấm ${state.grading} bài...</span>` : waiting.some((a) => !TT.aiGrade(a)) ? html`<button data-act="ai-grade">AI chấm ${waiting.filter((a) => !TT.aiGrade(a)).length} bài</button>` : ''}
             ${waiting.some(TT.canApprove) ? html`<button data-act="ai-approve">Duyệt ${waiting.filter(TT.canApprove).length} điểm AI</button>` : ''}</p>` : ''}
           ${waiting.length ? html`<ul class="lines">${waiting.map((a) => html`<li data-flip="${a.id}"><button class="link" data-act="review" data-id="${a.id}">${taskOf.get(a.taskId)?.title}</button><span>${fullName(studentOf.get(a.mssv))}, nộp ${fmtShort(TT.today(new Date(a.submittedAt)))}${TT.aiGrade(a) ? html`, AI: <strong>${fmtNum(TT.aiGrade(a).score)}</strong>${TT.aiGrade(a).warning ? ' (cần xem kỹ)' : ''}` : ''}</span></li>`)}</ul>` : html`<p class="muted">Không có bài nào đang chờ.</p>`}</section>
-        <section><h2>Hơn 7 ngày chưa ghi nhật ký (${quiet.length})</h2>
-          ${quiet.length ? html`<ul class="lines">${quiet.map((r) => html`<li>${nameLink(r.student)}<span>${r.lastLog ? 'Lần cuối ' + fmtDate(r.lastLog) : 'Chưa ghi lần nào'}</span></li>`)}</ul>` : html`<p class="muted">Không có bạn nào.</p>`}</section>
+        <section><h2>Cần chú ý (${care.length})</h2>
+          ${care.length ? html`<ul class="lines">${care.slice(0, 5).map((r) => html`<li>${nameLink(r.student)}<span class="${r.now ? 'stamp' : ''}">${r.items[0].text}${r.items.length > 1 ? ` và ${r.items.length - 1} điểm khác` : ''}</span></li>`)}</ul><p class="actions"><a href="#/canh-bao">Xem trang cảnh báo</a></p>` : html`<p class="muted">Không có bạn nào.</p>`}</section>
       </div>`;
   }
 
@@ -75,6 +73,7 @@
     const taskOf = new Map(data.tasks.map((t) => [t.id, t]));
     const mine = data.assignments.filter((a) => a.mssv === s.mssv && taskOf.has(a.taskId));
     const logs = data.logs.filter((l) => l.mssv === s.mssv);
+    const weeks = data.weeks.filter((w) => w.mssv === s.mssv);
     const info = [['MSSV', s.mssv], ['Lớp', s.class], ['Khóa', s.cohort], ['Vai trò', TT.roleNames(s, data.batch).join(', ')], ['Loại đơn vị', s.unitType], ...Object.entries(s.extra || {})].filter(([, v]) => v);
     return html`
       <dl class="info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
@@ -84,12 +83,14 @@
         <label>Đơn vị thực tập<input name="company" value="${s.company}"></label>
         <label>Người liên hệ<input name="contact" value="${s.contact}"></label>
         <label>Tình trạng<select name="status">${options(ENROL, s.status)}</select></label>
-        <label>Điểm tổng kết<input name="finalScore" inputmode="decimal" value="${s.finalScore ?? ''}" placeholder="${r.average === null ? 'Chưa có điểm' : 'Trung bình ' + fmtNum(r.average, 2)}"></label>
+        <label>Điểm tổng kết<input name="finalScore" inputmode="decimal" value="${s.finalScore ?? ''}" placeholder="${r.evaluation.complete ? 'Theo phiếu ' + fmtNum(r.evaluation.total, 2) : r.average === null ? 'Chưa có điểm' : 'Tạm tính ' + fmtNum(r.average, 2)}"></label>
       </div>
       <label>Nhận xét chung<textarea name="finalNote" rows="2">${s.finalNote}</textarea></label>
       <h3>Công việc (${r.count.done}/${r.total} hoàn thành)</h3>
       ${mine.length ? html`<ul class="lines">${mine.map((a) => html`<li><span>${taskOf.get(a.taskId).title}</span><span>${chip(a.status)} ${TT.hasScore(a.score) ? fmtNum(a.score) + ' điểm' : ''}</span></li>`)}</ul>` : html`<p class="muted">Chưa được giao việc nào.</p>`}
-      <h3>Nhật ký (${fmtNum(r.hours)} giờ)</h3>
+      <h3>Nhật ký tuần (tổng ${fmtNum(r.hours) || 0} giờ)</h3>
+      ${weeks.length ? follow.weekList(weeks) : html`<p class="muted">Chưa nộp nhật ký tuần nào.</p>`}
+      <h3>Nhật ký ngày</h3>
       ${logs.length ? logList(logs) : html`<p class="muted">Chưa ghi nhật ký.</p>`}
       ${TT.store.resetPassword ? html`<p><button type="button" data-act="reset-pass" data-id="${s.mssv}">Cấp lại mật khẩu</button></p>` : ''}`;
   }
@@ -140,22 +141,6 @@
       <label>Kết luận<select name="status">${options(STATUS, status)}</select></label>
       <div class="marks"><div><label>Điểm<input name="score" inputmode="decimal" autocomplete="off" aria-description="Từ 0 đến 10" value="${ai ? ai.score : a.score ?? ''}"></label></div>
       <div><label>Lời phê<textarea name="feedback" rows="5">${ai ? ai.feedback : a.feedback}</textarea></label></div></div></div></div>`;
-  }
-
-  /* ---------- Kết quả ---------- */
-  function results(data) {
-    const { rows, average, graded } = TT.batchStats(data);
-    return html`
-      <header class="page-head"><div><h1>Kết quả</h1><p>${graded ? `${graded}/${rows.length} bạn đã có điểm, trung bình ${fmtNum(average, 2)}` : 'Điểm sẽ hiện khi bạn chấm việc đầu tiên.'}</p></div>
-        <button data-act="export-results">Tải bảng kết quả (CSV)</button></header>
-      <div class="table-wrap"><table><thead><tr><th>Họ và tên</th><th>MSSV</th><th>Lớp</th><th class="num">Hoàn thành</th><th class="num">Nộp trễ</th><th class="num">Quá hạn</th><th class="num">Giờ làm</th><th class="num">Trung bình</th><th class="num">Tổng kết</th><th>Xếp loại</th></tr></thead>
-      <tbody>${rows.map((r) => html`<tr><td>${nameLink(r.student)}</td><td>${r.student.mssv}</td><td>${r.student.class}</td><td class="num">${r.count.done}/${r.total}</td><td class="num">${r.late}</td><td class="num">${r.overdue ? html`<span class="stamp">${r.overdue}</span>` : 0}</td><td class="num">${fmtNum(r.hours)}</td>
-        <td class="num">${fmtNum(r.average, 2) || '–'}</td><td class="num"><strong>${fmtNum(r.final, 2) || '–'}</strong></td><td>${r.grade || 'Chưa có điểm'}</td></tr>`)}</tbody></table></div>
-      <p class="muted">Điểm tổng kết lấy theo trung bình có hệ số, trừ khi bạn nhập điểm riêng trong hồ sơ sinh viên.</p>`;
-  }
-  function resultRows(data) {
-    return [['STT', 'MSSV', 'Họ và tên đệm', 'Tên', 'Lớp', 'Khóa', 'Đơn vị thực tập', 'Tình trạng', 'Số việc', 'Hoàn thành', 'Nộp trễ', 'Quá hạn', 'Số giờ', 'Điểm trung bình', 'Điểm tổng kết', 'Xếp loại', 'Nhận xét'],
-      ...TT.batchStats(data).rows.map((r, i) => { const s = r.student; return [i + 1, s.mssv, s.lastName, s.firstName, s.class, s.cohort, s.company, ENROL[s.status], r.total, r.count.done, r.late, r.overdue, r.hours, r.average, r.final, r.grade, s.finalNote]; })];
   }
 
   /* ---------- Thống kê ---------- */
@@ -213,8 +198,8 @@
   }
 
   TT.admin = {
-    nav: [['theo-doi', 'Theo dõi'], ['sinh-vien', 'Sinh viên'], ['vai-tro', 'Vai trò'], ['cong-viec', 'Công việc'], ['ket-qua', 'Kết quả'], ['thong-ke', 'Thống kê'], ['dot', 'Đợt thực tập']],
-    views: { 'theo-doi': tracking, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'ket-qua': results, 'thong-ke': statistics },
-    batches, studentDetail, taskForm, reviewForm, importForm, resultRows, logList,
+    nav: [['theo-doi', 'Theo dõi'], ['canh-bao', 'Cảnh báo'], ['nhat-ky', 'Nhật ký tuần'], ['sinh-vien', 'Sinh viên'], ['vai-tro', 'Vai trò'], ['cong-viec', 'Công việc'], ['ket-qua', 'Kết quả'], ['thong-ke', 'Thống kê'], ['dot', 'Đợt thực tập']],
+    views: { 'theo-doi': tracking, 'canh-bao': follow.alertsPage, 'nhat-ky': follow.weeksPage, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'ket-qua': follow.results, 'thong-ke': statistics },
+    batches, studentDetail, taskForm, reviewForm, importForm, logList,
   };
 })(window.TT);

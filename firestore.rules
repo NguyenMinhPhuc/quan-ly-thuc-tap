@@ -9,6 +9,7 @@ rules_version = '2';
 // students/{batchId_mssv}      batchId, mssv, email, họ tên, liên hệ, đơn vị, điểm tổng kết (thông tin cá nhân)
 // assignments/{taskId_mssv}    batchId, taskId, mssv, email, status, result, link, submittedAt, score, feedback, ai (điểm AI đề xuất, chỉ Admin ghi)
 // logs/{id ngẫu nhiên}         batchId, mssv, email, date, hours, content, issue, createdAt
+// weeks/{batchId_mssv_thứ Hai} batchId, mssv, email, week, done, issue, next, hours, submittedAt (giờ máy chủ)
 //
 // Sinh viên được nhận ra bằng email đã xác minh. Mọi thứ không được cho phép bên dưới đều bị từ chối.
 service cloud.firestore {
@@ -53,6 +54,23 @@ service cloud.firestore {
         && isoTime(data.createdAt);
     }
 
+    // Tuần gọi tên bằng ngày thứ Hai, không ghi trước cho tuần chưa bắt đầu (chừa một ngày vì lệch múi giờ)
+    function monday(week) {
+      return timestamp.date(int(week.split('-')[0]), int(week.split('-')[1]), int(week.split('-')[2]));
+    }
+    function validWeek(data) {
+      return data.keys().hasOnly(['batchId', 'mssv', 'email', 'week', 'done', 'issue', 'next', 'hours', 'submittedAt'])
+        && data.keys().hasAll(['batchId', 'mssv', 'email', 'week', 'done', 'issue', 'next', 'hours', 'submittedAt'])
+        && text(data.batchId, 40) && text(data.mssv, 30)
+        && data.week is string && data.week.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && monday(data.week).dayOfWeek() == 1
+        && monday(data.week) <= request.time + duration.value(1, 'd')
+        && data.hours is number && data.hours >= 0 && data.hours <= 168
+        && text(data.done, 10000) && data.done.size() > 0
+        && text(data.next, 10000) && data.next.size() > 0
+        && text(data.issue, 10000);
+    }
+
     match /admins/{email} {
       allow get: if signedIn() && email == myEmail();
     }
@@ -93,6 +111,22 @@ service cloud.firestore {
       // Admin chỉ sửa email khi email trong danh sách thay đổi
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']);
+    }
+
+    match /weeks/{id} {
+      allow read: if mine() || isAdmin();
+      allow create: if signedIn()
+        && validWeek(request.resource.data)
+        && id == request.resource.data.batchId + '_' + request.resource.data.mssv + '_' + request.resource.data.week
+        && request.resource.data.submittedAt == request.time
+        && request.resource.data.email == myEmail()
+        && get(/databases/$(database)/documents/students/$(request.resource.data.batchId + '_' + request.resource.data.mssv)).data.email == myEmail();
+      // Sinh viên sửa nội dung, không đổi được ngày nộp; Admin chỉ sửa email khi danh sách thay đổi
+      allow update: if (mine()
+          && validWeek(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'issue', 'next', 'hours']))
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']));
+      allow delete: if isAdmin();
     }
   }
 }
