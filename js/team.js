@@ -42,8 +42,63 @@
     ] },
   ];
 
+  /* Thư viện: mẫu kèm vai trò riêng, chỉ vào đợt khi Admin bấm thêm. */
+  const ALL = '*'; // "vai trò" dùng cho việc của cả nhóm
+  const rep = (...rows) => rows.map(([name, points, hint]) => ({ name, hint, points }));
+  const WRITING = rep(['Bản viết', 6, 'Dán nội dung hoặc tóm tắt từng đoạn, kèm liên kết bản thảo'], ['Căn cứ', 3, 'Số liệu, bảng biểu, tài liệu đã dùng'], ['Điểm còn yếu', 1, 'Chỗ cần nhóm góp ý']);
+  const paper = (report, ...args) => ({ ...step(...args), report });
+  const LIBRARY = [{
+    roles: [
+      { id: 'research-lead', name: 'Trưởng nhóm nghiên cứu' },
+      { id: 'literature', name: 'Tổng quan tài liệu' },
+      { id: 'method', name: 'Phương pháp và thực nghiệm' },
+      { id: 'analysis', name: 'Dữ liệu và phân tích' },
+      { id: 'editor', name: 'Biên tập và kiểm tra' },
+    ],
+    template: { id: 'paper', name: 'Nghiên cứu và viết báo', steps: [
+      paper(rep(['Câu hỏi nghiên cứu', 4, 'Câu hỏi, phạm vi, đóng góp dự kiến'], ['Kế hoạch', 3, 'Các mốc và người phụ trách'], ['Nơi gửi bài', 3, 'Tạp chí hoặc hội nghị, yêu cầu định dạng, hạn gửi']),
+        'Chốt câu hỏi nghiên cứu, kế hoạch và nơi gửi bài', 'research-lead', 1, 1, 'one', 'Nêu câu hỏi nghiên cứu, phạm vi, các mốc và tạp chí hoặc hội nghị dự kiến.'),
+      paper(rep(['Cách tìm tài liệu', 2, 'Nguồn, từ khóa, tiêu chí chọn'], ['Các bài chính', 4, 'Phương pháp, dữ liệu, kết quả của từng bài'], ['Khoảng trống nghiên cứu', 4, 'Điều các bài trước chưa làm được']),
+        'Tìm, tóm tắt bài liên quan và chỉ ra khoảng trống', 'literature', 1, 2, 'one', 'Lập bảng so sánh các bài liên quan. Chỉ ghi bài đã đọc, có nguồn đầy đủ.'),
+      paper(rep(['Thiết kế', 5, 'Các bước, biến số, đối chứng'], ['Cách đánh giá', 3, 'Chỉ số và lý do chọn'], ['Rủi ro', 2, 'Hạn chế và cách xử lý']),
+        'Thiết kế phương pháp và cách đánh giá', 'method', 2, 1, 'one', 'Mô tả đủ rõ để người khác làm lại được.'),
+      paper(rep(['Nguồn dữ liệu', 4, 'Nguồn, số lượng, quyền sử dụng'], ['Cách làm sạch', 4, 'Quy tắc loại bỏ và chuẩn hóa'], ['Mô tả dữ liệu', 2, 'Các trường và thống kê cơ bản']),
+        'Thu thập và làm sạch dữ liệu', 'analysis', 2, 2, 'one', 'Bàn giao dữ liệu sạch kèm mô tả. Không đưa thông tin cá nhân vào dữ liệu.'),
+      paper(rep(['Cách cài đặt', 3, 'Môi trường, tham số, liên kết mã nguồn'], ['Kết quả chạy', 5, 'Số liệu của từng lần chạy'], ['Vấn đề gặp phải', 2, 'Lỗi, kết quả bất thường']),
+        'Cài đặt và chạy thử nghiệm', 'method', 3, 2, 'one', 'Lưu mã nguồn và số liệu thô để kiểm tra lại được.'),
+      paper(WRITING, 'Viết phần Giới thiệu và Tổng quan', 'literature', 3, 2, 'one', 'Nêu vấn đề, khoảng trống và đóng góp của bài.'),
+      paper(WRITING, 'Phân tích, lập bảng biểu và viết phần Kết quả', 'analysis', 4, 2, 'one', 'Mỗi nhận định phải có số liệu đi kèm.'),
+      paper(WRITING, 'Viết phần Phương pháp', 'method', 4, 1, 'one', 'Khớp với những gì đã thực sự chạy.'),
+      paper(rep(['Ý nghĩa của kết quả', 5, 'Kết quả trả lời câu hỏi nghiên cứu thế nào'], ['So với bài trước', 3, 'Giống, khác, vì sao'], ['Hạn chế', 2, 'Điều chưa làm được, hướng tiếp theo']),
+        'Viết ý kiến cho phần Thảo luận', ALL, 5, 0.5, 'all', 'Mỗi bạn viết ý kiến riêng, trưởng nhóm sẽ tổng hợp.'),
+      paper(WRITING, 'Ghép bản thảo, viết Thảo luận, Kết luận và Tóm tắt', 'research-lead', 6, 2, 'one', 'Tổng hợp ý kiến của cả nhóm thành một bản thảo thống nhất.'),
+      paper(rep(['Trích dẫn', 3, 'Trích dẫn thiếu, sai hoặc không tồn tại'], ['Trùng lặp', 3, 'Kết quả kiểm tra và cách sửa'], ['Định dạng và ngôn ngữ', 4, 'Theo mẫu của nơi gửi bài, chính tả, tiếng Anh']),
+        'Kiểm tra trích dẫn, trùng lặp, định dạng và tiếng Anh', 'editor', 7, 2, 'one', 'Đối chiếu từng trích dẫn với bài gốc.'),
+      paper(rep(['Lỗi tìm thấy', 7, 'Vị trí và cách sửa'], ['Xác nhận', 3, 'Phần mình viết đã đúng chưa']),
+        'Đọc lại toàn bài trước khi nộp', ALL, 8, 0.5, 'all', 'Mỗi bạn đọc cả bài và ghi lỗi cần sửa.'),
+      paper(rep(['Việc đã sửa', 5, 'Các góp ý đã xử lý'], ['Minh chứng nộp bài', 5, 'Mã bài nộp, ngày nộp, liên kết']),
+        'Sửa lần cuối và nộp bài', 'research-lead', 9, 1, 'one', 'Kiểm tra tên tác giả, nơi công tác và các file phải nộp.'),
+    ] },
+  }];
+
+  /** Thêm mẫu trong thư viện: vai trò trùng tên thì dùng lại, không sửa gì đang có. */
+  function addFromLibrary({ roles: wanted, template }, { roles, templates }) {
+    const next = [...roles];
+    const idOf = new Map([[ALL, ALL]]);
+    for (const r of wanted) {
+      let hit = next.find((x) => plain(x.name) === plain(r.name));
+      if (!hit) { hit = next.some((x) => x.id === r.id) ? { ...r, id: TT.uid() } : r; next.push(hit); }
+      idOf.set(r.id, hit.id);
+    }
+    return { roles: next, templates: [...templates, { ...template, id: TT.uid(), steps: template.steps.map((s) => ({ ...s, role: idOf.get(s.role) })) }] };
+  }
+  /** Mẫu trong thư viện mà đợt chưa có, so theo tên. */
+  const missingTemplates = (batch) => LIBRARY.filter((l) => !team(batch).templates.some((t) => plain(t.name) === plain(l.template.name)));
+
   const team = (batch) => ({ roles: batch?.roles || ROLES, templates: batch?.templates || TEMPLATES });
   const roleNames = (student, batch) => team(batch).roles.filter((r) => (student.roles || []).includes(r.id)).map((r) => r.name);
+
+  const roleLabels = (batch) => new Map([...team(batch).roles.map((r) => [r.id, r.name]), [ALL, 'Cả nhóm']]);
 
   /** Hạn của mỗi giai đoạn chia đều từ ngày bắt đầu đến hạn chung. */
   function phaseDue(start, due, phase, lastPhase) {
@@ -60,7 +115,7 @@
     for (const a of data.assignments) if (a.status !== 'done' && weight.has(a.taskId)) load.set(a.mssv, (load.get(a.mssv) || 0) + weight.get(a.taskId));
     return load;
   }
-  const holders = (data, role) => data.students.filter((s) => s.status === 'active' && (s.roles || []).includes(role));
+  const holders = (data, role) => data.students.filter((s) => s.status === 'active' && (role === ALL || (s.roles || []).includes(role)));
 
   /** Sinh các việc nhỏ từ mẫu. mssvs rỗng nghĩa là chưa ai giữ vai trò đó. */
   function splitJob({ start, due, template }, data) {
@@ -107,10 +162,10 @@
       roles: roles.map((r) => ({ id: r.id, name: clean(r.name) })),
       templates: templates.map((t) => ({
         id: t.id, name: clean(t.name),
-        steps: t.steps.map((s) => ({ title: clean(s.title), role: s.role, phase: Math.floor(Number(s.phase)), weight: Number(s.weight), who: s.who === 'all' ? 'all' : 'one', desc: String(s.desc || '').trim() })),
+        steps: t.steps.map((s) => ({ title: clean(s.title), role: s.role, phase: Math.floor(Number(s.phase)), weight: Number(s.weight), who: s.who === 'all' ? 'all' : 'one', desc: String(s.desc || '').trim(), ...(s.report ? { report: check.report(s.report) } : {}) })),
       })),
     };
   };
 
-  Object.assign(TT, { ROLES, TEMPLATES, team, roleNames, phaseDue, holders, openLoad, splitJob, applyRosterRoles });
+  Object.assign(TT, { ROLES, TEMPLATES, LIBRARY, ALL, addFromLibrary, missingTemplates, roleLabels, team, roleNames, phaseDue, holders, openLoad, splitJob, applyRosterRoles });
 })(window.TT);
