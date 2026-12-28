@@ -8,7 +8,9 @@
   const matches = (s, q) => !q || TT.plain(`${fullName(s)} ${s.mssv} ${s.class} ${s.email}`).includes(TT.plain(q));
   const search = (state) => html`<input type="search" data-filter="q" value="${state.q}" placeholder="Tìm tên, MSSV, lớp" aria-label="Tìm sinh viên">`;
 
-  const noTasks = () => empty('Chưa có việc nào', 'Giao việc đầu tiên để bắt đầu theo dõi tiến độ từng bạn.', html`<button class="primary" data-act="task-new">Giao việc</button>`);
+  const noTasks = () => empty('Chưa có việc nào', 'Giao việc đầu tiên để bắt đầu theo dõi tiến độ từng bạn.', html`<p class="actions center"><button class="primary" data-act="split">Tách việc theo vai trò</button><button data-act="task-new">Giao một việc</button></p>`);
+  const newButtons = () => html`<div class="actions head"><button data-act="task-new">Giao một việc</button><button class="primary" data-act="split">Tách việc theo vai trò</button></div>`;
+  const jobsOf = (tasks) => [...new Map(tasks.filter((t) => t.jobId).map((t) => [t.jobId, t.jobTitle]))];
 
   /* ---------- Theo dõi ---------- */
   function tracking(data, state) {
@@ -24,17 +26,18 @@
     const studentOf = new Map(data.students.map((s) => [s.mssv, s]));
     const shown = data.students.filter((s) => matches(s, state.q));
 
+    const jobs = jobsOf(data.tasks);
+    const cols = jobs.some(([id]) => id === state.job) ? data.tasks.filter((t) => t.jobId === state.job) : data.tasks;
     const rowOf = new Map(st.rows.map((r) => [r.student.mssv, r]));
     return html`
       <header class="page-head"><div><h1>Theo dõi</h1>
-        <p>${active.length} sinh viên đang thực tập, ${st.count.done}/${st.total} lượt việc hoàn thành${st.overdue ? html`, <span class="stamp">${st.overdue} quá hạn</span>` : ''}</p></div>
-        <button class="primary" data-act="task-new">Giao việc</button></header>
+        <p>${active.length} sinh viên đang thực tập, ${st.count.done}/${st.total} lượt việc hoàn thành${st.overdue ? html`, <span class="stamp">${st.overdue} quá hạn</span>` : ''}</p></div>${data.tasks.length ? newButtons() : ''}</header>
       ${data.tasks.length ? html`
-      <div class="toolbar">${search(state)}<span class="muted">Bấm vào một ô để xem bài và chấm điểm.</span></div>
+      <div class="toolbar">${search(state)}${jobs.length ? html`<select data-job aria-label="Lọc theo công việc lớn"><option value="">Mọi công việc</option>${jobs.map(([id, title]) => html`<option value="${id}" ${id === state.job ? html`selected` : ''}>${title}</option>`)}</select>` : ''}<span class="muted">Bấm vào một ô để xem bài và chấm điểm.</span></div>
       <div class="sheet"><table class="matrix">
-        <thead><tr><th scope="col">Sinh viên</th>${data.tasks.map((t) => html`<th scope="col"><button class="link" data-act="task-edit" data-id="${t.id}" title="${t.title}">${t.title}</button><small>${t.due ? 'Hạn ' + fmtShort(t.due) : 'Không hạn'}</small></th>`)}<th scope="col">Xong</th></tr></thead>
+        <thead><tr><th scope="col">Sinh viên</th>${cols.map((t) => html`<th scope="col"><button class="link" data-act="task-edit" data-id="${t.id}" title="${t.title}">${t.title}</button><small>${t.due ? 'Hạn ' + fmtShort(t.due) : 'Không hạn'}</small></th>`)}<th scope="col">Xong</th></tr></thead>
         <tbody>${shown.map((s) => html`<tr><th scope="row">${nameLink(s)}<small>${s.mssv}</small></th>
-          ${data.tasks.map((t) => {
+          ${cols.map((t) => {
             const a = byId.get(`${t.id}_${s.mssv}`);
             if (!a) return html`<td class="none"><span class="sr">Không giao</span></td>`;
             const over = TT.isOverdue(a, t);
@@ -46,7 +49,9 @@
       <ul class="legend">${Object.entries(STATUS).map(([k, v]) => html`<li><span class="cell mini st-${k}">${v.icon}</span>${v.label}</li>`)}<li><span class="cell mini st-todo over">○</span>Quá hạn</li></ul>` : noTasks()}
       <div class="two">
         <section><h2>Chờ duyệt (${waiting.length})</h2>
-          ${waiting.length ? html`<ul class="lines">${waiting.map((a) => html`<li><button class="link" data-act="review" data-id="${a.id}">${taskOf.get(a.taskId)?.title}</button><span>${fullName(studentOf.get(a.mssv))}, nộp ${fmtShort(TT.today(new Date(a.submittedAt)))}</span></li>`)}</ul>` : html`<p class="muted">Không có bài nào đang chờ.</p>`}</section>
+          ${TT.ai.ready && waiting.length ? html`<p class="actions">${state.grading ? html`<span class="muted" role="status">AI đang chấm ${state.grading} bài...</span>` : waiting.some((a) => !TT.aiGrade(a)) ? html`<button data-act="ai-grade">AI chấm ${waiting.filter((a) => !TT.aiGrade(a)).length} bài</button>` : ''}
+            ${waiting.some(TT.canApprove) ? html`<button data-act="ai-approve">Duyệt ${waiting.filter(TT.canApprove).length} điểm AI</button>` : ''}</p>` : ''}
+          ${waiting.length ? html`<ul class="lines">${waiting.map((a) => html`<li><button class="link" data-act="review" data-id="${a.id}">${taskOf.get(a.taskId)?.title}</button><span>${fullName(studentOf.get(a.mssv))}, nộp ${fmtShort(TT.today(new Date(a.submittedAt)))}${TT.aiGrade(a) ? html`, AI: <strong>${fmtNum(TT.aiGrade(a).score)}</strong>${TT.aiGrade(a).warning ? ' (cần xem kỹ)' : ''}` : ''}</span></li>`)}</ul>` : html`<p class="muted">Không có bài nào đang chờ.</p>`}</section>
         <section><h2>Hơn 7 ngày chưa ghi nhật ký (${quiet.length})</h2>
           ${quiet.length ? html`<ul class="lines">${quiet.map((r) => html`<li>${nameLink(r.student)}<span>${r.lastLog ? 'Lần cuối ' + fmtDate(r.lastLog) : 'Chưa ghi lần nào'}</span></li>`)}</ul>` : html`<p class="muted">Không có bạn nào.</p>`}</section>
       </div>`;
@@ -70,7 +75,7 @@
     const taskOf = new Map(data.tasks.map((t) => [t.id, t]));
     const mine = data.assignments.filter((a) => a.mssv === s.mssv && taskOf.has(a.taskId));
     const logs = data.logs.filter((l) => l.mssv === s.mssv);
-    const info = [['MSSV', s.mssv], ['Lớp', s.class], ['Khóa', s.cohort], ['Loại đơn vị', s.unitType], ...Object.entries(s.extra || {})].filter(([, v]) => v);
+    const info = [['MSSV', s.mssv], ['Lớp', s.class], ['Khóa', s.cohort], ['Vai trò', TT.roleNames(s, data.batch).join(', ')], ['Loại đơn vị', s.unitType], ...Object.entries(s.extra || {})].filter(([, v]) => v);
     return html`
       <dl class="info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
       <div class="grid2">
@@ -94,13 +99,15 @@
 
   /* ---------- Công việc ---------- */
   function tasks(data) {
+    const nameOf = new Map(data.students.map((s) => [s.mssv, fullName(s)]));
+    const roleOf = new Map(TT.team(data.batch).roles.map((r) => [r.id, r.name]));
     return html`
-      <header class="page-head"><div><h1>Công việc</h1><p>Hệ số quyết định mức ảnh hưởng của mỗi việc đến điểm trung bình.</p></div><button class="primary" data-act="task-new">Giao việc</button></header>
+      <header class="page-head"><div><h1>Công việc</h1><p>Hệ số quyết định mức ảnh hưởng của mỗi việc đến điểm trung bình.</p></div>${data.tasks.length ? newButtons() : ''}</header>
       ${data.tasks.length ? html`<div class="table-wrap"><table><thead><tr><th>Việc</th><th>Hạn nộp</th><th class="num">Hệ số</th><th>Giao cho</th><th class="num">Chờ duyệt</th><th class="num">Hoàn thành</th><th></th></tr></thead>
         <tbody>${data.tasks.map((t) => {
           const as = data.assignments.filter((a) => a.taskId === t.id);
-          return html`<tr><td class="wrap"><button class="link" data-act="task-edit" data-id="${t.id}">${t.title}</button>${t.desc ? html`<small class="clamp">${t.desc}</small>` : ''}</td><td>${fmtDate(t.due) || 'Không hạn'}</td><td class="num">${fmtNum(t.weight)}</td>
-          <td>${t.forAll ? 'Cả đợt' : as.length + ' bạn'}</td><td class="num">${as.filter((a) => a.status === 'submitted').length}</td><td class="num">${as.filter((a) => a.status === 'done').length}/${as.length}</td>
+          return html`<tr><td class="wrap"><button class="link" data-act="task-edit" data-id="${t.id}">${t.title}</button>${t.jobTitle ? html`<small>Thuộc: ${t.jobTitle}</small>` : ''}${t.desc ? html`<small class="clamp">${t.desc}</small>` : ''}</td><td>${fmtDate(t.due) || 'Không hạn'}</td><td class="num">${fmtNum(t.weight)}</td>
+          <td>${t.forAll ? 'Cả đợt' : as.length > 2 ? as.length + ' bạn' : as.map((a) => nameOf.get(a.mssv)).join(', ')}${roleOf.get(t.role) ? html`<small>${roleOf.get(t.role)}</small>` : ''}</td><td class="num">${as.filter((a) => a.status === 'submitted').length}</td><td class="num">${as.filter((a) => a.status === 'done').length}/${as.length}</td>
           <td class="num"><button class="link quiet" data-act="task-delete" data-id="${t.id}">Xóa</button></td></tr>`;
         })}</tbody></table></div>` : noTasks()}`;
   }
@@ -113,6 +120,7 @@
       <label>Mô tả, yêu cầu cần nộp<textarea name="desc" rows="4">${task.desc}</textarea></label>
       <div class="grid2"><label>Hạn nộp<input name="due" type="date" value="${task.due}"></label>
       <label>Hệ số<input name="weight" type="number" min="0.5" step="0.5" value="${task.weight || 1}"></label></div>
+      ${TT.reportViews.editor(task.id ? task.report || [] : TT.DEFAULT_REPORT)}
       <fieldset><legend>Giao cho</legend>
         <label class="check"><input type="checkbox" name="forAll" ${all ? html`checked` : ''}> Cả đợt, kể cả bạn được thêm sau</label>
         <div class="pick" ${all ? html`hidden` : ''}>${data.students.map((s) => html`<label class="check"><input type="checkbox" name="mssv" value="${s.mssv}" ${chosen.has(s.mssv) ? html`checked` : ''}> ${fullName(s)} <span class="muted">${s.class}</span></label>`)}</div>
@@ -120,15 +128,18 @@
   }
 
   function reviewForm(a, task, student) {
+    const ai = TT.aiGrade(a);
+    const status = ai ? (ai.score >= 5 ? 'done' : 'revise') : a.status === 'submitted' ? 'done' : a.status;
     return html`
       <p><strong>${fullName(student)}</strong> <span class="muted">${student.mssv}, ${student.class}</span></p>
       <dl class="info"><div><dt>Hạn nộp</dt><dd>${due(task, a)}</dd></div><div><dt>Trạng thái</dt><dd>${chip(a.status)}</dd></div></dl>
       ${task.desc ? html`<p class="pre muted">${task.desc}</p>` : ''}
       <h3>Bài nộp</h3>
-      ${a.result || a.link ? html`<div class="work"><p class="pre">${a.result}</p>${link(a.link)}</div>` : html`<p class="muted">Bạn này chưa nộp gì.</p>`}
-      <div class="grid2"><label>Kết luận<select name="status">${options(STATUS, a.status === 'submitted' ? 'done' : a.status)}</select></label>
-      <label>Điểm (0 đến 10)<input name="score" inputmode="decimal" value="${a.score ?? ''}"></label></div>
-      <label>Nhận xét cho sinh viên<textarea name="feedback" rows="3">${a.feedback}</textarea></label>`;
+      ${a.result || a.link ? html`<div class="work">${TT.reportViews.show(a, task)}${link(a.link)}</div>` : html`<p class="muted">Bạn này chưa nộp gì.</p>`}
+      ${ai ? TT.reportViews.grade(ai) : ''}
+      <div class="grid2"><label>Kết luận<select name="status">${options(STATUS, status)}</select></label>
+      <label>Điểm (0 đến 10)<input name="score" inputmode="decimal" value="${ai ? ai.score : a.score ?? ''}"></label></div>
+      <label>Nhận xét cho sinh viên<textarea name="feedback" rows="3">${ai ? ai.feedback : a.feedback}</textarea></label>`;
   }
 
   /* ---------- Kết quả ---------- */
@@ -151,11 +162,18 @@
   function statistics(data, state) {
     const st = TT.batchStats(data);
     const grades = TT.GRADES.map(([, label]) => ({ label, value: st.rows.filter((r) => r.grade === label).length }));
+    const roleRows = TT.team(data.batch).roles.map((r) => {
+      const ids = new Set(data.tasks.filter((t) => t.role === r.id).map((t) => t.id));
+      const count = { todo: 0, doing: 0, submitted: 0, revise: 0, done: 0 };
+      data.assignments.forEach((a) => { if (ids.has(a.taskId)) count[a.status]++; });
+      return { label: r.name, count, total: Object.values(count).reduce((x, y) => x + y, 0) };
+    }).filter((r) => r.total);
     const by = (key) => charts.bars(TT.groupCount(data.students, key), { unit: ' bạn' });
     return html`
       <header class="page-head"><div><h1>Thống kê</h1><p>${data.batch.name}</p></div></header>
       <dl class="figures"><div><dt>Sinh viên</dt><dd>${data.students.length}</dd></div><div><dt>Lượt việc hoàn thành</dt><dd>${st.donePct}%</dd></div><div><dt>Đang quá hạn</dt><dd>${st.overdue}</dd></div><div><dt>Tổng giờ làm</dt><dd>${fmtNum(st.hours, 0)}</dd></div><div><dt>Điểm trung bình</dt><dd>${fmtNum(st.average, 2) || '–'}</dd></div></dl>
       <section class="block"><h2>Tiến độ từng sinh viên</h2>${st.total ? charts.stacked(st.rows.map((r) => ({ label: fullName(r.student), count: r.count, total: r.total }))) : html`<p class="muted">Chưa giao việc nào.</p>`}</section>
+      ${roleRows.length ? html`<section class="block"><h2>Tiến độ theo vai trò</h2>${charts.stacked(roleRows)}</section>` : ''}
       <div class="two">
         <section class="block"><h2>Xếp loại</h2>${st.graded ? charts.bars(grades, { unit: ' bạn' }) : html`<p class="muted">Chưa có điểm.</p>`}</section>
         <section class="block"><h2>Giờ làm theo nhật ký</h2>${st.hours ? charts.bars(st.rows.map((r) => ({ label: fullName(r.student), value: r.hours })).sort((a, b) => b.value - a.value), { unit: ' giờ', digits: 1 }) : html`<p class="muted">Chưa có nhật ký.</p>`}</section>
@@ -194,8 +212,8 @@
   }
 
   TT.admin = {
-    nav: [['theo-doi', 'Theo dõi'], ['sinh-vien', 'Sinh viên'], ['cong-viec', 'Công việc'], ['ket-qua', 'Kết quả'], ['thong-ke', 'Thống kê'], ['dot', 'Đợt thực tập']],
-    views: { 'theo-doi': tracking, 'sinh-vien': students, 'cong-viec': tasks, 'ket-qua': results, 'thong-ke': statistics },
+    nav: [['theo-doi', 'Theo dõi'], ['sinh-vien', 'Sinh viên'], ['vai-tro', 'Vai trò'], ['cong-viec', 'Công việc'], ['ket-qua', 'Kết quả'], ['thong-ke', 'Thống kê'], ['dot', 'Đợt thực tập']],
+    views: { 'theo-doi': tracking, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'ket-qua': results, 'thong-ke': statistics },
     batches, studentDetail, taskForm, reviewForm, importForm, resultRows, logList,
   };
 })(window.TT);

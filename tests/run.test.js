@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 globalThis.window = globalThis;
-for (const f of ['util', 'xlsx', 'roster', 'model']) {
+for (const f of ['util', 'xlsx', 'roster', 'model', 'team', 'report']) {
   (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'));
 }
 const TT = globalThis.TT;
@@ -85,4 +85,63 @@ test('lấy mã từ liên kết đặt mật khẩu, kể cả khi thiếu apiK
   assert.deepEqual(TT.actionCode('https://www.google.com/url?q=' + encodeURIComponent(link)), want);
   assert.deepEqual(TT.actionCode('?' + link.split('?')[1]), want);
   assert.deepEqual(TT.actionCode('https://example.com'), { mode: '', code: '' });
+});
+
+test('tách việc theo vai trò: chọn người ít việc nhất, chia hạn theo giai đoạn', () => {
+  const st = (mssv, roles, status = 'active') => ({ mssv, roles, status, firstName: mssv, lastName: '' });
+  const data = {
+    students: [st('A', ['fe']), st('B', ['fe', 'qa']), st('C', ['lead']), st('D', ['lead'], 'stopped')],
+    tasks: [{ id: 'old', weight: 3 }], assignments: [{ taskId: 'old', mssv: 'A', status: 'doing' }],
+  };
+  const s = (role, phase, who = 'one', weight = 1) => ({ title: role, role, phase, who, weight, desc: '' });
+  const out = TT.splitJob({ start: '2027-01-01', due: '2027-01-11', template: { steps: [s('lead', 1), s('fe', 1), s('fe', 1, 'one', 5), s('fe', 1), s('qa', 2), s('fe', 2, 'all'), s('ba', 2)] } }, data);
+  assert.deepEqual(out.map((x) => x.mssvs), [['C'], ['B'], ['B'], ['A'], ['B'], ['A', 'B'], []]);
+  assert.deepEqual(out.map((x) => x.due), ['2027-01-06', '2027-01-06', '2027-01-06', '2027-01-06', '2027-01-11', '2027-01-11', '2027-01-11']);
+});
+
+test('cột vai trò trong file: khớp tên không dấu, thêm vai trò lạ, không có cột thì giữ nguyên', () => {
+  const r = TT.parseRoster(sheet([['MSSV', 'Họ và tên', 'Vai trò'], ['001', 'A B', 'kiem thu, Quay phim'], ['002', 'C D', '']]));
+  const out = TT.applyRosterRoles(r.students, null);
+  assert.equal(out.students[0].roles[0], 'tester');
+  assert.equal(out.roles.find((x) => x.id === out.students[0].roles[1]).name, 'Quay phim');
+  assert.deepEqual(out.students[1].roles, []);
+  const none = TT.applyRosterRoles([{ mssv: '1' }], null);
+  assert.equal('roles' in none.students[0], false);
+  assert.equal(none.roles, null);
+});
+
+test('kiểm tra vai trò và mẫu; bộ mặc định hợp lệ', () => {
+  TT.check.team({ roles: TT.ROLES, templates: TT.TEMPLATES });
+  const ids = new Set(TT.ROLES.map((r) => r.id));
+  assert.ok(TT.TEMPLATES.every((t) => t.steps.every((s) => ids.has(s.role))));
+  assert.throws(() => TT.check.team({ roles: [{ id: 'a', name: 'X' }, { id: 'b', name: 'x' }], templates: [] }), /trùng/);
+  assert.throws(() => TT.check.team({ roles: [], templates: [{ id: 't', name: 'T', steps: [] }] }), /ít nhất một bước/);
+});
+
+test('báo cáo theo mẫu: ghép rồi tách lại giữ nguyên, che thông tin cá nhân', () => {
+  const values = ['a\n# không phải mục', 'b', '', 'd'];
+  const text = TT.joinReport(TT.DEFAULT_REPORT, values);
+  assert.deepEqual(TT.splitReport(TT.DEFAULT_REPORT, text), values);
+  assert.deepEqual(TT.splitReport(TT.DEFAULT_REPORT, 'bài cũ')[0], 'bài cũ');
+  const students = [{ lastName: 'Trần Văn', firstName: 'An', mssv: '990000001', email: 'an@example.com', phone: '0900000001' }];
+  const out = TT.redact('trần văn an (990000001) an@example.com, bạn x@y.vn, gọi 0912 345 678, ngày 2027-01-05, 100200300400', students);
+  assert.equal(out, '[đã ẩn] ([đã ẩn]) [đã ẩn], bạn [đã ẩn], gọi [đã ẩn], ngày 2027-01-05, 100200300400');
+});
+
+test('điểm AI: cộng từ từng mục, chặn điểm vượt khung, hết hiệu lực khi nộp lại', () => {
+  const task = { report: [{ name: 'A', points: 2 }, { name: 'B', points: 3 }] };
+  const a = { status: 'submitted', submittedAt: 't1' };
+  const ai = TT.cleanGrade({ items: [{ section: 2, points: 99 }, { section: 1, points: 1 }], feedback: 'ok', warning: '' }, task, a);
+  assert.equal(ai.score, 8);
+  assert.equal(TT.canApprove({ ...a, ai }), true);
+  assert.equal(TT.canApprove({ ...a, ai: { ...ai, warning: 'x' } }), false);
+  assert.equal(TT.aiGrade({ ...a, submittedAt: 't2', ai }), null);
+  assert.throws(() => TT.cleanGrade({ items: [{ section: 1, points: 1 }] }, task, a), /thiếu mục/);
+});
+
+test('việc AI đề xuất được làm sạch; việc có báo cáo phải có hạn', () => {
+  const [s] = TT.cleanSteps({ steps: [{ title: ' X ', role: 'la', phase: 0, weight: 99, who: '?', report: [{ name: 'M', points: 5 }, { name: 'M', points: 5 }] }, { title: '' }] }, TT.ROLES);
+  assert.deepEqual([s.title, s.role, s.phase, s.weight, s.who, s.report.length], ['X', '', 1, 5, 'one', 1]);
+  assert.throws(() => TT.cleanSteps({}, TT.ROLES), /chưa tách được/);
+  assert.throws(() => TT.check.task({ title: 'x', weight: 1, due: '', report: TT.DEFAULT_REPORT }, ['1']), /hạn nộp/);
 });

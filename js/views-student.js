@@ -6,6 +6,7 @@
 
   function work(data) {
     const taskOf = new Map(data.tasks.map((t) => [t.id, t]));
+    const roleOf = new Map(TT.team(data.batch).roles.map((r) => [r.id, r.name]));
     const order = { revise: 0, doing: 1, todo: 1, submitted: 2, done: 3 };
     const list = data.assignments.filter((a) => taskOf.has(a.taskId)).sort((a, b) =>
       order[a.status] - order[b.status] || (taskOf.get(a.taskId).due || '9').localeCompare(taskOf.get(b.taskId).due || '9'));
@@ -15,18 +16,21 @@
       ${list.length ? html`<ul class="works">${list.map((a) => {
         const t = taskOf.get(a.taskId);
         return html`<li class="st-${a.status}"><div class="work-top"><h2>${t.title}</h2>${chip(a.status)}</div>
+          ${t.jobTitle ? html`<p class="muted">Thuộc công việc: ${t.jobTitle}${roleOf.get(t.role) ? `, vai trò ${roleOf.get(t.role)}` : ''}</p>` : ''}
           <p>Hạn nộp: ${due(t, a)}</p>
           ${t.desc ? html`<p class="pre">${t.desc}</p>` : ''}
           ${a.feedback ? html`<p class="pre feedback"><strong>Nhận xét:</strong> ${a.feedback}</p>` : ''}
           ${a.status === 'done' && TT.hasScore(a.score) ? html`<p>Điểm: <strong>${fmtNum(a.score)}</strong></p>` : ''}
-          ${a.result || a.link ? html`<div class="work"><p class="pre">${a.result}</p>${link(a.link)}</div>` : ''}
+          ${a.result || a.link ? html`<div class="work">${TT.reportViews.show(a, t)}${link(a.link)}</div>` : ''}
           ${a.status === 'done' ? '' : html`<p class="actions">${a.status === 'todo' ? html`<button data-act="start" data-id="${a.id}">Bắt đầu làm</button>` : ''}<button class="primary" data-act="submit" data-id="${a.id}">${a.status === 'submitted' ? 'Sửa bài nộp' : 'Nộp kết quả'}</button></p>`}</li>`;
       })}</ul>` : empty('Chưa có việc nào', 'Khi được giao việc, bạn sẽ thấy yêu cầu và hạn nộp ở đây.')}`;
   }
 
   const submitForm = (a, task) => html`
     ${task.desc ? html`<p class="pre muted">${task.desc}</p>` : ''}
-    <label>Kết quả đã làm<textarea name="result" rows="5" autofocus>${a.result}</textarea></label>
+    ${task.due ? html`<p>Hạn nộp: ${due(task, a)}</p>` : ''}
+    ${a.status === 'revise' && a.feedback ? html`<p class="pre feedback"><strong>Cần sửa:</strong> ${a.feedback}</p>` : ''}
+    ${TT.reportViews.fields(task, a.result)}
     <label>Liên kết (GitHub, Google Drive...)<input name="link" type="url" value="${a.link}" placeholder="https://"></label>`;
 
   function journal(data) {
@@ -42,7 +46,7 @@
   function result(data) {
     const s = data.students[0];
     const r = TT.summarize(s, data);
-    const info = [['Họ và tên', fullName(s)], ['MSSV', s.mssv], ['Lớp', s.class], ['Đơn vị thực tập', s.company], ['Người liên hệ', s.contact], ['Email', s.email], ['Điện thoại', s.phone]].filter(([, v]) => v);
+    const info = [['Họ và tên', fullName(s)], ['MSSV', s.mssv], ['Lớp', s.class], ['Vai trò', TT.roleNames(s, data.batch).join(', ')], ['Đơn vị thực tập', s.company], ['Người liên hệ', s.contact], ['Email', s.email], ['Điện thoại', s.phone]].filter(([, v]) => v);
     return html`
       <header class="page-head"><div><h1>Kết quả</h1><p>${data.batch.name}</p></div></header>
       <dl class="figures"><div><dt>Hoàn thành</dt><dd>${r.count.done}/${r.total}</dd></div><div><dt>Giờ làm</dt><dd>${fmtNum(r.hours) || 0}</dd></div><div><dt>Điểm hiện tại</dt><dd>${fmtNum(r.final, 2) || '–'}</dd></div><div><dt>Xếp loại</dt><dd>${r.grade || '–'}</dd></div></dl>

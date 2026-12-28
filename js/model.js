@@ -102,6 +102,7 @@
       for (const k of ['status', 'finalNote', 'email', 'phone', 'company', 'contact']) if (k in patch) out[k] = text(patch[k]);
       if ('status' in out && !(out.status in ENROL)) check.fail('Tình trạng không hợp lệ.');
       if ('email' in out) out.email = out.email.toLowerCase();
+      if (Array.isArray(patch.roles)) out.roles = [...new Set(patch.roles.map(String))];
       if ('finalScore' in patch) out.finalScore = check.score(patch.finalScore);
       return out;
     },
@@ -110,12 +111,15 @@
       if (!mssvs.length) check.fail('Chọn ít nhất một sinh viên để giao.');
       const weight = Number(task.weight);
       if (!(weight > 0)) check.fail('Hệ số phải lớn hơn 0.');
-      return { ...task, title: clean(task.title), weight };
+      const report = task.report && check.report(task.report);
+      if (report?.length && !task.due) check.fail('Việc có báo cáo cần có hạn nộp.');
+      return { ...task, title: clean(task.title), weight, ...(report ? { report } : {}) };
     },
     work({ status, result, link }, old) {
       if (old.status === 'done') check.fail('Việc này đã được duyệt nên không sửa được nữa.');
       if (!['doing', 'submitted'].includes(status)) check.fail('Trạng thái không hợp lệ.');
       const out = { status, result: text(result), link: text(link), submittedAt: old.submittedAt };
+      if (out.result.length > 20000) check.fail('Báo cáo dài quá 20.000 ký tự. Hãy rút gọn hoặc đưa phần chi tiết vào liên kết.');
       if (out.link && !TT.safeUrl(out.link)) check.fail('Liên kết phải bắt đầu bằng http:// hoặc https://');
       if (status === 'submitted') {
         if (!out.result && !out.link) check.fail('Hãy ghi kết quả hoặc dán liên kết trước khi nộp.');

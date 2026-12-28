@@ -45,6 +45,32 @@ Tải lại file vào đợt đã có sẽ cập nhật thông tin và thêm b�
 
 > **Repo này công khai.** Không commit file danh sách thật, file kết quả hay file sao lưu. `.gitignore` đã chặn `.xlsx`, `.csv` và `sao-luu-*.json`.
 
+## Vai trò và tách việc
+
+1. Mục **Vai trò**: bấm vào ô để gán vai trò cho từng bạn. Nếu file danh sách có cột **Vai trò** (nhiều vai trò cách nhau bằng dấu phẩy) thì công cụ gán sẵn.
+2. **Mẫu tách việc** ở cùng trang: danh sách các bước, vai trò phụ trách, giai đoạn và hệ số. Các bước cùng giai đoạn làm song song.
+3. Bấm **Tách việc theo vai trò**, nhập tên công việc lớn và hạn chung. Công cụ chia hạn theo giai đoạn và chọn người đang ít việc nhất trong mỗi vai trò. Admin xem lại, sửa nếu cần rồi giao một lượt.
+
+Vai trò và mẫu lưu theo từng đợt; đợt mới lấy lại từ đợt gần nhất.
+
+## AI tách việc và chấm báo cáo
+
+Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí). Khóa AI nằm ở Firebase, không có trong mã nguồn.
+
+- **Tách việc:** Admin nhập tên, mô tả và hạn chung rồi bấm **AI tách việc**. AI đề xuất các việc, vai trò và mẫu báo cáo; công cụ chọn người và chia hạn. Admin sửa rồi mới giao.
+- **Mẫu báo cáo:** mỗi việc có các mục phải điền, điểm tối đa từng mục và hạn nộp. Sinh viên phải điền đủ mục mới nộp được.
+- **Chấm:** khi Admin mở trang, AI chấm lần lượt các bài đang chờ. Điểm AI là đề xuất, Admin duyệt từng bài hoặc duyệt một lượt. Bài dưới 5 điểm hoặc có cảnh báo phải xem riêng. Sinh viên nộp lại thì điểm AI cũ hết hiệu lực.
+- **Riêng tư:** họ tên, MSSV, email và số điện thoại trong danh sách được che trước khi gửi. Ở gói miễn phí, Google có thể dùng nội dung gửi lên để cải thiện sản phẩm.
+- AI chỉ đọc phần chữ, không mở liên kết GitHub hay Google Drive.
+
+**Bật AI (làm một lần):**
+
+1. `npx -y firebase-tools@latest ailogic:providers:enable gemini-developer-api --project studio-320185908-eb66c`
+2. Trong Google Cloud Console, tạo khóa reCAPTCHA Enterprise loại Web cho tên miền `nguyenminhphuc.github.io`.
+3. Trong Firebase Console, **Security > App Check**, đăng ký Web App với khóa đó, rồi bật bắt buộc cho **Firebase AI Logic**.
+4. Điền khóa vào `ai.siteKey` trong `js/config.js`. Khóa này công khai được.
+5. Nên bật **Authenticated-users mode** trong **AI Logic > Settings** để chỉ người đã đăng nhập mới gọi được AI.
+
 ## Cách tính
 
 - Điểm trung bình = tổng (điểm × hệ số) / tổng hệ số, chỉ tính việc đã hoàn thành và có điểm.
@@ -57,6 +83,9 @@ Tải lại file vào đợt đã có sẽ cập nhật thông tin và thêm b�
 |---|---|
 | `js/xlsx.js`, `js/roster.js` | Đọc file và nhận diện danh sách |
 | `js/model.js` | Trạng thái, điểm, tổng hợp, kiểm tra dữ liệu nhập |
+| `js/team.js`, `js/views-team.js` | Vai trò, mẫu và cách tách việc |
+| `js/report.js`, `js/views-report.js` | Mẫu báo cáo, điểm AI, che thông tin cá nhân |
+| `js/ai.js` | Gọi Gemini qua Firebase AI Logic |
 | `js/store-local.js`, `js/store-firebase.js` | Hai nơi lưu, cùng một bộ hàm |
 | `js/views-admin.js`, `js/views-student.js`, `js/charts.js`, `js/ui.js` | Giao diện |
 | `js/app.js` | Điều phối |

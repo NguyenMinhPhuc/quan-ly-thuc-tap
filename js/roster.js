@@ -13,6 +13,7 @@
     ['unitType', /loai (don vi|hinh)/],
     ['contact', /lien he/],
     ['company', /cty|cong ty|don vi|doanh nghiep|noi thuc tap/],
+    ['role', /^vai tro|^vi tri/],
     ['email', /e-?mail/],
     ['phone', /dien thoai|sdt|zalo|phone|di dong/],
     ['class', /^lop/],
@@ -89,6 +90,7 @@
         mssv, lastName, firstName,
         email: get('email').toLowerCase(), phone: fixPhone(get('phone')), cohort: get('cohort'), class: get('class'),
         unitType: get('unitType'), company: get('company'), contact: get('contact'), extra: more,
+        ...('role' in cols ? { roleText: String(row[cols.role] ?? '') } : {}),
       });
     });
     if (!students.size) throw new Error('Tìm thấy hàng tiêu đề nhưng không có sinh viên nào bên dưới.');
