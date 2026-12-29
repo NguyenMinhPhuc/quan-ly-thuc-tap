@@ -18,8 +18,17 @@
 
   /* ---------- Tải dữ liệu và vẽ ---------- */
   let loadedAt = 0;
+  // Trang đăng nhập chưa đọc được thông số nên nhớ tên công cụ trên máy này
+  const NAME = 'qltt.name';
+  const toolName = () => (state.user ? TT.settings.app.name : localStorage.getItem(NAME) || TT.settings.app.name);
+  function applySettings(saved) {
+    TT.useSettings(saved);
+    try { localStorage.setItem(NAME, TT.settings.app.name); } catch { /* bộ nhớ đầy: trang đăng nhập hiện tên cũ */ }
+  }
   async function refresh() {
-    state.batches = await store.listBatches();
+    const [batches, settings] = await Promise.all([store.listBatches(), store.loadSettings()]);
+    applySettings(settings);
+    state.batches = batches;
     if (!state.batches.some((b) => b.id === state.batchId)) state.batchId = state.batches[0]?.id || '';
     state.data = state.batchId ? await store.loadBatch(state.batchId) : null;
     state.compare = null;
@@ -37,7 +46,7 @@
   /* Quay lại trang sau ít nhất 5 phút thì tải dữ liệu mới, trừ khi đang gõ dở hoặc đang mở hộp thoại. */
   const busy = () => document.querySelector('dialog[open]') || [...root.querySelectorAll('main input, main textarea')].some((i) => i.value !== i.defaultValue);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !state.user || state.user.mustChange || !state.data || Date.now() - loadedAt < 3e5 || busy()) return;
+    if (document.hidden || !state.user || route() === 'cai-dat' || state.user.mustChange || !state.data || Date.now() - loadedAt < 3e5 || busy()) return;
     guard(refresh);
   });
 
@@ -48,7 +57,7 @@
   /* AI chấm lần lượt các bài mới nộp khi Admin mở trang. Bài đã thử trong phiên này không tự chấm lại. */
   const tried = new Set();
   async function gradeWaiting(again) {
-    if (!TT.ai.ready || state.grading || !state.data) return;
+    if (!TT.ai.ready || state.grading || !state.data || !(again || TT.settings.ai.auto)) return;
     const data = state.data;
     const key = (a) => a.id + a.submittedAt;
     const taskOf = new Map(data.tasks.map((t) => [t.id, t]));
@@ -65,32 +74,34 @@
     } catch (e) { error = e; list.forEach((a) => tried.add(key(a))); }
     state.grading = 0;
     if (!state.user) return;
-    await refresh();
+    if (route() !== 'cai-dat') await refresh(); // đang sửa thông số thì không vẽ lại; sang trang khác sẽ tự tải
     if (error) toast(error.message, true);
   }
 
   function draw() {
     const r = route();
     let view;
-    if (isAdmin() && (r === 'dot' || !state.data)) view = TT.admin.batches(state);
+    if (isAdmin() && r === 'cai-dat') view = TT.settingsViews.page(state, store);
+    else if (isAdmin() && (r === 'dot' || !state.data)) view = TT.admin.batches(state);
     else if (!state.data) view = TT.ui.empty('Bạn chưa có trong đợt thực tập nào', 'Hãy báo giảng viên phụ trách kiểm tra lại danh sách và email của bạn.');
     else view = area().views[r](state.data, state);
     const was = TT.motion.capture(root, `${r} ${state.batchId}`);
-    document.title = `${area().nav.find(([k]) => k === r)[1]} | Sổ thực tập`;
+    document.title = `${area().nav.find(([k]) => k === r)[1]} | ${toolName()}`;
     const fresh = state.data ? TT.news(state.data, state.user.role).filter((n) => n.at > seenAt()).length : 0;
     put(html`
-      <aside><p class="brand">Sổ thực tập</p>
+      <aside><p class="brand">${toolName()}</p>
         ${state.data ? html`<button class="bell" data-act="news" aria-label="Thông báo${fresh ? `, ${fresh} mới` : ''}"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8.5a5 5 0 0 1 10 0c0 4 1.5 5 1.5 5h-13S5 12.5 5 8.5zM8.3 16.5a2 2 0 0 0 3.4 0"/></svg><span>Thông báo</span>${fresh ? html`<b data-key="news" data-val="${fresh}"><i>${fresh > 99 ? '99+' : fresh}</i></b>` : ''}</button>` : ''}
         ${state.batches.length ? html`<label class="batch">Đợt<select data-batch-select>${state.batches.map((b) => html`<option value="${b.id}" ${b.id === state.batchId ? html`selected` : ''}>${b.name}</option>`)}</select></label>` : ''}
         <nav>${area().nav.map(([k, label]) => html`<a href="#/${k}" ${k === r ? html`aria-current="page"` : ''}><span>${label}</span>${k === r ? html`<i></i>` : ''}</a>`)}</nav>
         <button class="who-open" popovertarget="who"><span><strong>${state.user.name}</strong><small>${isAdmin() ? 'Admin' : 'Sinh viên'}</small></span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
         <div class="who" id="who" popover><button data-act="password">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div></aside>
       <main id="main" tabindex="-1">${store.kind === 'local' ? html`<p class="notice">Chế độ dùng thử: dữ liệu chỉ nằm trong trình duyệt này, máy khác không thấy.</p>` : ''}${view}</main>`);
+    TT.settingsViews.wire(root);
     TT.motion.play(root, was);
   }
 
   /* ---------- Đăng nhập ---------- */
-  const gate = (title, body) => put(html`<div class="gate"><div class="gate-card"><p class="brand">Sổ thực tập</p><h1>${title}</h1>${body}</div></div>`);
+  const gate = (title, body) => put(html`<div class="gate"><div class="gate-card"><p class="brand">${toolName()}</p><h1>${title}</h1>${body}</div></div>`);
 
   async function start() {
     state.user = await store.me();
@@ -138,6 +149,11 @@
     async login(f) { await store.login(f.get('username'), f.get('password')); await start(); },
     async 'first-password'(f) { await store.changePassword(f.get('old'), f.get('next')); await start(); },
     async log(f) { await store.addLog(state.batchId, Object.fromEntries(f)); await refresh(); toast('Đã ghi nhật ký'); },
+    async settings(f, form) {
+      await store.saveSettings(TT.settingsViews.read(f, form));
+      await refresh();
+      toast('Đã lưu cài đặt');
+    },
     async week(f) { state.week = f.get('week'); await store.saveWeek(state.batchId, Object.fromEntries(f)); await refresh(); toast('Đã lưu nhật ký tuần'); },
   };
 
@@ -358,7 +374,7 @@
     },
     'template-new'() { templateDialog(); },
     'template-edit'(el) { templateDialog(el.dataset.id); },
-    'task-new'() { taskDialog({ title: '', desc: '', due: '', weight: 1 }); },
+    'task-new'() { taskDialog({ title: '', desc: '', due: TT.addDays(TT.today(), TT.settings.app.dueDays), weight: 1 }); },
     'task-edit'(el) { taskDialog(find('tasks', el.dataset.id)); },
     'task-delete'(el) {
       const t = find('tasks', el.dataset.id);
@@ -378,7 +394,7 @@
       const list = state.data.assignments.filter(TT.canApprove);
       dialog({
         title: 'Duyệt điểm AI', submit: `Duyệt ${list.length} bài`,
-        body: html`<p>Các bài này thành hoàn thành với điểm và lời phê của AI. Bài dưới 5 điểm hoặc có cảnh báo không nằm trong danh sách.</p>
+        body: html`<p>Các bài này thành hoàn thành với điểm và lời phê của AI. Bài dưới ${TT.fmtNum(TT.settings.ai.pass)} điểm hoặc có cảnh báo không nằm trong danh sách.</p>
           <ul class="lines">${list.map((a) => html`<li><span>${find('tasks', a.taskId).title}</span><span>${fullName(state.data.students.find((s) => s.mssv === a.mssv))}, <strong>${TT.fmtNum(a.ai.score)}</strong></span></li>`)}</ul>`,
         async onSubmit() {
           for (const a of list) await store.reviewWork(a.id, { status: 'done', score: a.ai.score, feedback: a.ai.feedback });
@@ -453,6 +469,22 @@
         async onSubmit(f, form) { await store.saveCriteria(state.batchId, TT.followViews.readCriteria(form)); await refresh(); toast('Đã lưu tiêu chí'); },
       });
     },
+    'settings-reset'() {
+      confirmBox('Khôi phục mặc định', 'Mọi thông số ở trang này trở về giá trị ban đầu, gồm cả mẫu báo cáo và yêu cầu cho AI. Việc đã giao và điểm đã chấm giữ nguyên.', 'Khôi phục', async () => { await store.saveSettings(TT.DEFAULTS); await refresh(); toast('Đã khôi phục mặc định'); });
+    },
+    async 'ai-test'(el) {
+      const out = root.querySelector('[data-ai-result]');
+      el.disabled = true;
+      out.className = 'muted';
+      out.textContent = 'Đang gọi thử...';
+      try {
+        const seconds = await TT.ai.test(root.querySelector('[name=model]').value);
+        out.textContent = `AI trả lời được, mất ${TT.fmtNum(seconds, 1)} giây.`;
+      } catch (e) {
+        out.className = 'issue';
+        out.textContent = e.message;
+      } finally { el.disabled = false; }
+    },
     'export-results'() { TT.download(`bang-diem-${TT.slug(state.data.batch.name)}.xlsx`, TT.toXlsx(TT.followViews.resultSheets(state.data))); },
 
     async start(el) {
@@ -487,7 +519,7 @@
     const err = e.target.querySelector('.form-error');
     err.textContent = '';
     btn.disabled = true;
-    try { await forms[name](new FormData(e.target)); } catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
+    try { await forms[name](new FormData(e.target), e.target); } catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
   });
   document.addEventListener('change', (e) => {
     if (e.target.matches('[data-batch-select]')) { state.batchId = e.target.value; state.q = ''; state.job = ''; state.week = ''; guard(refresh); }

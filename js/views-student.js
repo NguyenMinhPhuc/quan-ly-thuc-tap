@@ -17,6 +17,7 @@
       ${list.length ? html`<ul class="works">${list.map((a) => {
         const t = taskOf.get(a.taskId);
         const graded = (a.feedback && !(TT.staleReview(a) && a.history?.length)) || (a.status === 'done' && TT.hasScore(a.score));
+        const locked = TT.isLocked(a, t);
         return html`<li data-flip="${a.id}"><div class="work-top"><h2>${t.title}</h2>${chip(a.status)}</div>
           ${t.jobTitle ? html`<p class="muted">Thuộc công việc: ${t.jobTitle}${roleOf.get(t.role) ? `, vai trò ${roleOf.get(t.role)}` : ''}</p>` : ''}
           <p>Hạn nộp: ${due(t, a)}</p>
@@ -24,7 +25,8 @@
           ${graded ? marks(a.status === 'done' ? a.score : null, a.feedback) : ''}
           ${a.result || a.link ? html`<details class="sent" data-open-key="${a.id}"><summary>Bài đã nộp</summary><div class="work">${TT.reportViews.show(a, t)}${link(a.link)}</div></details>` : ''}
           ${TT.connectViews.history(a, t)}
-          <p class="actions">${a.status === 'done' ? '' : html`${a.status === 'todo' ? html`<button data-act="start" data-id="${a.id}">Bắt đầu làm</button>` : ''}<button class="primary" data-act="submit" data-id="${a.id}">${a.status === 'submitted' ? 'Sửa bài nộp' : a.status === 'revise' ? 'Nộp lại' : 'Nộp kết quả'}</button>`}${TT.connectViews.talkButton(a, data)}</p></li>`;
+          ${locked ? html`<p class="warn">Đã hết hạn nộp. Cần thêm thời gian thì nhắn giảng viên ở Hỏi đáp.</p>` : ''}
+          <p class="actions">${a.status === 'done' || locked ? '' : html`${a.status === 'todo' ? html`<button data-act="start" data-id="${a.id}">Bắt đầu làm</button>` : ''}<button class="primary" data-act="submit" data-id="${a.id}">${a.status === 'submitted' ? 'Sửa bài nộp' : a.status === 'revise' ? 'Nộp lại' : 'Nộp kết quả'}</button>`}${TT.connectViews.talkButton(a, data)}</p></li>`;
       })}</ul>` : empty('Chưa có việc nào', 'Khi được giao việc, bạn sẽ thấy yêu cầu và hạn nộp ở đây.')}`;
   }
 

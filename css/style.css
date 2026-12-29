@@ -466,3 +466,28 @@ form .hint { margin-bottom: 12px; }
   .criteria li { grid-template-columns: minmax(0, 1fr) 76px auto; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
   .criteria select { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Trang Cài đặt: tên mục bên trái, ô chỉnh bên phải */
+.set { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 720px); gap: 12px 48px; padding: 24px 0; border-top: 1px solid var(--grid); }
+.set h2 { font-size: 18px; margin-bottom: 4px; }
+.set h3 { font-size: 15px; margin: 0 0 8px; }
+.set-row + h3 { margin-top: 10px; }
+.set > div:first-child p { font-size: 14px; }
+.set small, .check small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+.set .check { align-items: flex-start; margin-bottom: 14px; }
+.set .check input { margin-top: 2px; }
+.set .info { margin: 0; }
+.set-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0 20px; align-items: end; }
+.set-num span { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-weight: 400; color: var(--muted); }
+.set-num input { width: 68px; margin: 0; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; }
+.set-test { align-items: center; margin: 0 0 18px; font-size: 14px; }
+.set-save { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 14px 0; background: var(--desk); border-top: 1px solid var(--violet); }
+.set-save .form-error { flex-basis: 100%; }
+/* Thước kẻ 0 đến 10, vạch chia mỗi 0,5 điểm */
+.ruler { display: flex; list-style: none; margin: 4px 0 8px; padding: 0; height: 58px; border: 1px solid var(--violet); border-radius: 3px; background: repeating-linear-gradient(90deg, var(--violet) 0 1px, transparent 1px 5%) bottom / 100% 7px no-repeat, var(--paper); }
+.ruler li { position: relative; flex: 0 1 0; min-width: 0; padding-top: 6px; box-shadow: -1px 0 var(--violet); font-size: 13px; line-height: 1.25; overflow: hidden; }
+.ruler li:first-child { box-shadow: none; }
+.ruler span, .ruler b { display: block; padding: 0 2px 0 6px; }
+.ruler span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ruler b { color: var(--violet); font-variant-numeric: tabular-nums; }
+@media (max-width: 800px) { .set { grid-template-columns: minmax(0, 1fr); padding: 20px 0; } }

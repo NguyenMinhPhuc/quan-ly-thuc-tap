@@ -53,11 +53,9 @@
   };
 
   /* ---------- Cảnh báo sớm ---------- */
-  /** Ngưỡng cảnh báo: "soon" là nên nhắc, "now" là cần liên hệ ngay. Tính bằng ngày, trừ khi ghi khác. */
-  const LIMITS = { dueSoon: 2, quietSoon: 7, quietNow: 14, overdueNow: 7, overdueTasksNow: 2, weeksNow: 2, absentNow: 2, lowScore: 5 };
-
   function studentAlerts(student, data, today = TT.today()) {
     const out = [];
+    const LIMITS = TT.settings.app.limits;
     const add = (now, text) => out.push({ now, text });
     const taskOf = new Map(data.tasks.map((t) => [t.id, t]));
     const mine = data.assignments.filter((a) => a.mssv === student.mssv && taskOf.has(a.taskId));

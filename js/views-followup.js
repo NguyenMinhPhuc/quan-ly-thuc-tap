@@ -27,6 +27,7 @@
     const waiting = data.assignments.filter((a) => a.status === 'submitted' && taskOf.has(a.taskId) && studentOf.has(a.mssv)).sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
     const wait = (a) => TT.daysBetween(TT.today(new Date(a.submittedAt)), TT.today());
     const active = data.students.filter((s) => s.status === 'active').length;
+    const at = TT.settings.app.limits;
     return html`
       <header class="page-head"><div><h1>Cảnh báo</h1><p>${rows.length ? `${rows.length}/${active} bạn đang thực tập cần chú ý` : 'Các bạn đang thực tập đều theo kịp.'}${waiting.length ? `, ${waiting.length} bài chờ chấm` : ''}</p></div></header>
       ${offNotice(data)}
@@ -34,8 +35,8 @@
       <section class="block"><h2>Bài chờ bạn chấm (${waiting.length})</h2>
         ${waiting.length ? html`<ul class="lines">${waiting.map((a) => html`<li data-flip="${a.id}"><button class="link" data-act="review" data-id="${a.id}">${taskOf.get(a.taskId).title}</button><span>${fullName(studentOf.get(a.mssv))}, ${wait(a) ? html`đã chờ <span class="${wait(a) > 3 ? 'stamp' : ''}">${wait(a)} ngày</span>` : 'nộp hôm nay'}</span></li>`)}</ul>` : html`<p class="muted">Không có bài nào đang chờ.</p>`}</section>
       <details class="block"><summary>Khi nào một bạn vào danh sách này</summary><ul class="rules">
-        <li>Cần liên hệ ngay: từ 2 việc quá hạn, một việc quá hạn trên 7 ngày, hơn 14 ngày không cập nhật, thiếu từ 2 nhật ký tuần, vắng không phép từ 2 buổi gặp, hoặc điểm trung bình dưới 5.</li>
-        <li>Nên nhắc: 1 việc quá hạn, hơn 7 ngày không cập nhật, thiếu 1 nhật ký tuần, vắng không phép 1 buổi gặp, còn từ 2 ngày trở xuống mà chưa bắt đầu việc, hoặc vừa ghi vướng mắc trong nhật ký tuần.</li></ul></details>`;
+        <li>Cần liên hệ ngay: từ ${at.overdueTasksNow} việc quá hạn, một việc quá hạn trên ${at.overdueNow} ngày, hơn ${at.quietNow} ngày không cập nhật, thiếu từ ${at.weeksNow} nhật ký tuần, vắng không phép từ ${at.absentNow} buổi gặp, hoặc điểm trung bình dưới ${fmtNum(at.lowScore)}.</li>
+        <li>Nên nhắc: chưa tới mức trên nhưng có việc quá hạn, hơn ${at.quietSoon} ngày không cập nhật, thiếu nhật ký tuần, vắng không phép, còn từ ${at.dueSoon} ngày trở xuống mà chưa bắt đầu việc, hoặc vừa ghi vướng mắc trong nhật ký tuần.</li></ul><p class="actions"><a href="#/cai-dat">Sửa các ngưỡng này</a></p></details>`;
   }
 
   /* ---------- Nhật ký tuần, phía giảng viên ---------- */

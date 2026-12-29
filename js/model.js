@@ -10,10 +10,11 @@
     done: { label: 'Hoàn thành', icon: '✓' },
   };
   const ENROL = { active: 'Đang thực tập', finished: 'Đã hoàn thành', stopped: 'Đã dừng' };
-  const GRADES = [[9, 'Xuất sắc'], [8, 'Giỏi'], [7, 'Khá'], [5, 'Trung bình'], [0, 'Không đạt']];
+  /** Loại từ cao xuống thấp; điểm thấp nhất của từng loại nằm ở TT.settings.app.grades. */
+  const GRADES = ['Xuất sắc', 'Giỏi', 'Khá', 'Trung bình', 'Không đạt'];
 
   const hasScore = (v) => v !== null && v !== undefined && v !== '';
-  const grade = (score) => (hasScore(score) ? GRADES.find(([min]) => score >= min)[1] : '');
+  const grade = (score) => (hasScore(score) ? GRADES.find((_, i) => score >= (TT.settings.app.grades[i] ?? -Infinity)) : '');
   const fullName = (s) => `${s.lastName} ${s.firstName}`.trim();
   const byName = (a, b) => a.firstName.localeCompare(b.firstName, 'vi') || a.lastName.localeCompare(b.lastName, 'vi');
 
@@ -21,6 +22,13 @@
   const dueOf = (a, task) => a?.redue || task.due || '';
   const isOverdue = (a, task, today = TT.today()) =>
     Boolean(dueOf(a, task)) && dueOf(a, task) < today && a.status !== 'submitted' && a.status !== 'done';
+  /** Bài đã khóa vì quá hạn, khi trang Cài đặt không cho nộp trễ. Bài trả lại để sửa chỉ khóa theo hạn nộp lại.
+      Cùng cách tính với onTime trong firestore.rules. */
+  const isLocked = (a, task, today = TT.today()) => {
+    if (TT.settings.app.allowLate || a.status === 'done') return false;
+    const due = a.status === 'revise' ? a.redue : dueOf(a, task);
+    return Boolean(due) && due < today;
+  };
   /** Trễ khi lần nộp đầu quá hạn, hoặc nộp lại quá hạn nộp lại. Sửa bài theo góp ý không tự thành nộp trễ. */
   const isLateSubmit = (a, task) => {
     const after = (time, due) => Boolean(due && time && TT.today(new Date(time)) > due);
@@ -125,8 +133,9 @@
       if (report?.length && !task.due) check.fail('Việc có báo cáo cần có hạn nộp.');
       return { ...task, title: clean(task.title), weight, ...(report ? { report } : {}) };
     },
-    work({ status, result, link }, old) {
+    work({ status, result, link }, old, task) {
       if (old.status === 'done') check.fail('Việc này đã được duyệt nên không sửa được nữa.');
+      if (isLocked(old, task)) check.fail('Đã hết hạn nộp việc này. Hãy nhắn giảng viên ở mục Hỏi đáp nếu cần thêm thời gian.');
       if (!['doing', 'submitted'].includes(status)) check.fail('Trạng thái không hợp lệ.');
       const out = { status, result: text(result), link: text(link), submittedAt: old.submittedAt };
       if (out.result.length > 20000) check.fail('Báo cáo dài quá 20.000 ký tự. Hãy rút gọn hoặc đưa phần chi tiết vào liên kết.');
@@ -157,5 +166,5 @@
     },
   };
 
-  Object.assign(TT, { newAssignments, check, STATUS, ENROL, GRADES, hasScore, grade, fullName, byName, dueOf, isOverdue, isLateSubmit, summarize, batchStats, groupCount });
+  Object.assign(TT, { newAssignments, check, STATUS, ENROL, GRADES, hasScore, grade, fullName, byName, dueOf, isOverdue, isLocked, isLateSubmit, summarize, batchStats, groupCount });
 })(window.TT);

@@ -5,7 +5,7 @@
   'use strict';
   const { check, redact } = TT;
   const config = window.TT_FIREBASE;
-  const ready = Boolean(config?.ai?.model && (config.ai.siteKey || config.emulators));
+  const ready = Boolean(config?.ai && (config.ai.siteKey || config.emulators));
 
   let opening;
   async function open() {
@@ -20,14 +20,14 @@
     return { lib: aiLib, service: aiLib.getAI(instance, { backend: new aiLib.GoogleAIBackend(), useLimitedUseAppCheckTokens: true }) };
   }
 
-  async function ask(rules, schema, input) {
+  async function ask(rules, schema, input, name = TT.settings.ai.model) {
     if (!ready) check.fail('AI chưa được bật.');
     opening ||= open();
     let raw;
     try {
       const { lib, service } = await opening;
       const model = lib.getGenerativeModel(service, {
-        model: config.ai.model, systemInstruction: rules,
+        model: name, systemInstruction: rules,
         generationConfig: { responseMimeType: 'application/json', responseSchema: schema(lib.Schema) },
       }, { timeout: 120000 });
       raw = (await model.generateContent(JSON.stringify(input))).response.text();
@@ -36,6 +36,7 @@
       const status = e.customErrorData?.status;
       if (status === 429) check.fail('Đã hết lượt AI lúc này. Hãy đợi vài phút, hoặc sang ngày mai, rồi thử lại.');
       if (status === 401 || status === 403) check.fail('Firebase từ chối gọi AI. Kiểm tra AI Logic và App Check trong Firebase Console.');
+      if (status === 404) check.fail('Google không còn mẫu AI này. Hãy chọn mẫu khác ở trang Cài đặt.');
       check.fail('Không gọi được AI. Kiểm tra mạng rồi thử lại.');
     }
     try { return JSON.parse(raw); } catch { return check.fail('AI trả lời chưa đúng dạng, hãy thử lại.'); }
@@ -66,20 +67,29 @@
     feedback: S.string(), warning: S.string(),
   } });
 
+  /** Yêu cầu thêm của Admin ở trang Cài đặt, nối vào sau chỉ dẫn gốc. */
+  const withNote = (rules, note, data) => (note ? `${rules}\n\nYêu cầu thêm của giảng viên:\n${redact(note, data.students)}` : rules);
+
   TT.ai = {
     ready,
+    /** Gọi thử một câu ngắn để biết AI có trả lời không. Trả về số giây đã chờ. */
+    async test(name) {
+      const from = Date.now();
+      await ask('Trả lời đúng một đối tượng JSON với "ok" là true.', (S) => S.object({ properties: { ok: S.boolean() } }), { test: true }, name);
+      return (Date.now() - from) / 1000;
+    },
     /** Trả về các bước như trong mẫu tách việc; việc chọn người do TT.splitJob làm. */
     async split({ title, desc, start, due }, data) {
       const { roles } = TT.team(data.batch);
       const held = roles.map((r) => ({ id: r.id, name: r.name, people: TT.holders(data, r.id).length })).filter((r) => r.people);
       const input = { title: redact(title, data.students), desc: redact(desc, data.students), start, due, roles: held.length ? held : roles };
-      return TT.cleanSteps(await ask(SPLIT, splitSchema, input), roles);
+      return TT.cleanSteps(await ask(withNote(SPLIT, TT.settings.ai.splitNote, data), splitSchema, input), roles);
     },
     async grade(assignment, task, data) {
       const sections = TT.sectionsOf(task);
       const answers = task.report?.length ? TT.splitReport(sections, assignment.result) : [assignment.result];
       const hide = (t) => redact(t, data.students);
-      return TT.cleanGrade(await ask(GRADE, gradeSchema, {
+      return TT.cleanGrade(await ask(withNote(GRADE, TT.settings.ai.gradeNote, data), gradeSchema, {
         task: { title: hide(task.title), desc: hide(task.desc) },
         sections: sections.map((s, i) => ({ section: i + 1, name: s.name, hint: s.hint, maxPoints: s.points })),
         answers: answers.map((text, i) => ({ section: i + 1, text: hide(text) })), hasLink: Boolean(assignment.link),

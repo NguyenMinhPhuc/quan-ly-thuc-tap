@@ -58,7 +58,7 @@
       return {
         title: clean(s.title), role: ids.has(s.role) ? s.role : '', who: s.who === 'all' ? 'all' : 'one', desc: String(s.desc || '').trim(),
         phase: Math.max(1, Math.floor(Number(s.phase)) || 1), weight: Math.min(5, Math.max(0.5, Math.round((Number(s.weight) || 1) * 2) / 2)),
-        report: report.length ? report : DEFAULT_REPORT,
+        report: report.length ? report : TT.settings.app.report,
       };
     });
   }
@@ -83,8 +83,8 @@
   }
   /** Điểm AI chỉ còn giá trị khi sinh viên chưa nộp lại bài khác. */
   const aiGrade = (a) => (a.status === 'submitted' && a.ai && a.ai.submittedAt === a.submittedAt ? a.ai : null);
-  /** Bài duyệt nhanh được: AI không cảnh báo gì và điểm từ 5 trở lên. */
-  const canApprove = (a) => { const g = aiGrade(a); return Boolean(g && !g.warning && g.score >= 5); };
+  /** Bài duyệt nhanh được: AI không cảnh báo gì và điểm đạt mức duyệt nhanh. */
+  const canApprove = (a) => { const g = aiGrade(a); return Boolean(g && !g.warning && g.score >= TT.settings.ai.pass); };
 
   Object.assign(TT, { DEFAULT_REPORT, joinReport, splitReport, redact, cleanSteps, cleanGrade, sectionsOf, aiGrade, canApprove });
 })(window.TT);

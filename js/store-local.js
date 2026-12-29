@@ -9,7 +9,7 @@
   const { uid, clean, check } = TT;
 
   const PREFIX = 'qltt.';
-  const TABLES = ['users', 'batches', 'students', 'tasks', 'assignments', 'logs', 'weeks', 'comments', 'meetings', 'attendance'];
+  const TABLES = ['users', 'batches', 'students', 'tasks', 'assignments', 'logs', 'weeks', 'comments', 'meetings', 'attendance', 'settings'];
   const SESSION = PREFIX + 'session';
 
   const read = (t) => JSON.parse(localStorage.getItem(PREFIX + t) || '[]');
@@ -223,7 +223,7 @@
       const u = need('student');
       const all = read('assignments');
       const a = all.find((x) => x.id === id && x.mssv === u.username) || fail('Không tìm thấy việc này.');
-      const next = { ...a, ...check.work(input, a) };
+      const next = { ...a, ...check.work(input, a, read('tasks').find((t) => t.id === a.taskId)) };
       write('assignments', all.map((x) => (x.id === id ? next : x)));
     },
     /** Admin chấm: status là done, revise, hoặc một trạng thái khác nếu cần mở lại. */
@@ -309,6 +309,16 @@
       write('attendance', all.map((r) => (r.id === id ? { ...r, ...fields } : r)));
     },
 
+    /** Thông số hệ thống: hai dòng "app" và "ai", sinh viên chỉ nhận "app". */
+    async loadSettings() {
+      const isAdmin = need().role === 'admin';
+      return Object.fromEntries(read('settings').filter((r) => r.id === 'app' || isAdmin).map(({ id, ...row }) => [id, row]));
+    },
+    async saveSettings(input) {
+      need('admin');
+      write('settings', Object.entries(check.settings(input)).map(([id, row]) => ({ id, ...row })));
+    },
+
     async exportAll() {
       need('admin');
       return JSON.stringify({ app: 'quan-ly-thuc-tap', version: 1, savedAt: now(), ...Object.fromEntries(TABLES.map((t) => [t, read(t)])) });
@@ -317,7 +327,7 @@
       if (!(await store.needsSetup())) need('admin');
       let d;
       try { d = JSON.parse(text); } catch { fail('File sao lưu bị hỏng.'); }
-      for (const t of ['weeks', 'comments', 'meetings', 'attendance']) if (d && !d[t]) d[t] = []; // file sao lưu cũ chưa có các bảng này
+      for (const t of ['weeks', 'comments', 'meetings', 'attendance', 'settings']) if (d && !d[t]) d[t] = []; // file sao lưu cũ chưa có các bảng này
       if (!d || d.app !== 'quan-ly-thuc-tap' || !TABLES.every((t) => Array.isArray(d[t]))) fail('Đây không phải file sao lưu của công cụ này.');
       if (!d.users.some((u) => u.role === 'admin')) fail('File sao lưu không có tài khoản Admin.');
       TABLES.forEach((t) => write(t, d[t]));
