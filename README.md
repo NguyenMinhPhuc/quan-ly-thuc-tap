@@ -128,7 +128,17 @@ Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí).
 
 Chạy kiểm thử: `node --test tests/*.test.js`
 
-Sau khi sửa file trong `css/` hoặc `js/`, chạy `node tests/stamp.js` để trình duyệt của người dùng tự lấy bản mới (kiểm thử sẽ báo nếu quên).
+### Phiên bản
+
+Số phiên bản hiện ở chân trang, dạng V1.1.0. Mỗi lần đưa trang lên GitHub phải tăng một số, bằng đúng một lệnh:
+
+| Thay đổi | Lệnh | Ví dụ |
+| --- | --- | --- |
+| Đưa trang lên, chỉ sửa lỗi hoặc chỉnh nhỏ | `node tests/stamp.js sua` | 1.1.0 thành 1.1.1 |
+| Thêm chức năng | `node tests/stamp.js chuc-nang` | 1.1.1 thành 1.2.0 |
+| Đổi công nghệ | `node tests/stamp.js cong-nghe` | 1.2.0 thành 2.0.0 |
+
+Lệnh này cũng gắn dấu mới cho `css/` và `js/` để trình duyệt tự lấy bản mới. Nếu còn sửa file sau khi đã tăng số, chạy `node tests/stamp.js` không kèm gì (kiểm thử sẽ báo nếu quên).
 
 Thử với Firebase giả lập: `npx firebase-tools emulators:start --project demo-tt`, rồi đặt trong `js/config.js` (đừng commit): `{ apiKey: 'fake', projectId: 'demo-tt', emulators: { auth: '127.0.0.1:9099', firestore: '127.0.0.1:8080' } }`.
 
