@@ -9,5 +9,5 @@ window.TT_FIREBASE = {
   messagingSenderId: '838809916741',
   appId: '1:838809916741:web:c1fc8238ad4b2eb66c1a2c',
   // AI tách việc và chấm báo cáo. siteKey là khóa công khai của reCAPTCHA Enterprise, chỉ dùng được trên tên miền của trang; để trống thì AI tắt.
-  ai: { model: 'gemini-3.8-flash', siteKey: '6Lc9KVIuAAAAAFmUbOEE6561cYPdWuX92PEBoRY-' },
+  ai: { model: 'gemini-3.8-flash', siteKey: '6Ld9C1MuAAAAADYc1lK1FRwVWcmst-gVwzuVU2jZ' },
 };
