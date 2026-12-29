@@ -79,7 +79,7 @@
     const v = old || TT.weekDraft(week.id, data.logs);
     const missing = weeks.filter((w) => w.ended && !have.has(w.id));
     return html`${head(missing.length ? html`<span class="stamp">Còn thiếu tuần ${missing.map((w) => w.n).join(', ')}</span>` : 'Mỗi tuần một lần, nộp trước hết Chủ nhật.')}
-      <form class="block" data-form="week">
+      <div class="split"><form class="block" data-form="week">
         <div class="grid2"><label>Tuần<select name="week" data-week>${[...weeks].reverse().map((w) => html`<option value="${w.id}" ${w.id === week.id ? html`selected` : ''}>Tuần ${w.n} (${range(w)})${have.has(w.id) ? ', đã nộp' : w.ended ? ', còn thiếu' : ''}</option>`)}</select></label>
         <label>Số giờ làm trong tuần<input name="hours" type="number" min="0" max="168" step="0.5" value="${v.hours}"></label></div>
         <label>Tuần này đã làm gì<textarea name="done" rows="4">${v.done}</textarea></label>
@@ -87,7 +87,7 @@
         <label>Tuần tới làm gì<textarea name="next" rows="3">${v.next}</textarea></label>
         ${!old && v.done ? html`<p class="muted hint">Đã điền sẵn từ nhật ký ngày, bạn sửa lại cho gọn rồi nộp.</p>` : ''}
         <p class="form-error" role="alert"></p><button class="primary">${old ? 'Lưu thay đổi' : 'Nộp nhật ký tuần'}</button></form>
-      ${have.size ? html`<section class="block"><h2>Đã nộp (${have.size})</h2>${weekList(data.weeks)}</section>` : ''}`;
+      ${have.size ? html`<section class="block"><h2>Đã nộp (${have.size})</h2>${weekList(data.weeks)}</section>` : ''}</div>`;
   }
   /** Dòng nhắc trên trang việc của sinh viên. */
   function weekNudge(data) {
