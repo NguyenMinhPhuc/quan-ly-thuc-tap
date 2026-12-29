@@ -21,11 +21,19 @@
   const all = (root, sel) => [...root.querySelectorAll(sel)];
 
   /* ---------- Nhãn trang đang mở ---------- */
-  const markRect = (root) => root.querySelector('nav [aria-current] i')?.getBoundingClientRect();
+  /** Vị trí nhãn cùng nhóm menu chứa nó; nhóm đang thu thì coi như không có. */
+  function markRect(root) {
+    const mark = root.querySelector('nav [aria-current] i');
+    const group = mark?.closest('details');
+    if (!mark || !mark.offsetWidth || (group && !group.open)) return null;
+    const { left, top, width, height } = mark.getBoundingClientRect();
+    return { left, top, width, height, group: group?.dataset.group };
+  }
   function slideMark(root, from) {
     const link = root.querySelector('nav [aria-current]');
     const to = markRect(root);
-    if (!from || !to || (from.left === to.left && from.top === to.top)) return;
+    // Khác nhóm thì cả hai nhóm đang mở và thu, vị trí cũ không còn đúng nên không trượt
+    if (!from || !to || from.group !== to.group || (from.left === to.left && from.top === to.top)) return;
     // Kích thước đổi thật thay vì scale để góc bo không bị méo
     move(link.querySelector('i'), [
       { translate: `${from.left - to.left}px ${from.top - to.top}px`, width: `${from.width}px`, height: `${from.height}px` },
@@ -38,17 +46,17 @@
     const link = root.querySelector(`nav a[href="#/${route}"]`);
     const old = root.querySelector('nav [aria-current]');
     if (!link || !old || link === old) return;
-    const from = markRect(root);
+    const was = markRect(root);
     link.append(old.querySelector('i'));
     old.removeAttribute('aria-current');
     link.setAttribute('aria-current', 'page');
-    slideMark(root, from);
+    slideMark(root, was);
     showCurrent(root, true);
   }
   function showCurrent(root, smooth) {
     const nav = root.querySelector('nav');
     const link = nav?.querySelector('[aria-current]');
-    if (link) nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2, top: link.offsetTop - nav.offsetTop - (nav.clientHeight - link.offsetHeight) / 2, behavior: smooth && !calm.matches ? 'smooth' : 'instant' });
+    if (link?.offsetParent && !link.closest('details:not([open])')) nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2, top: link.offsetTop - nav.offsetTop - (nav.clientHeight - link.offsetHeight) / 2, behavior: smooth && !calm.matches ? 'smooth' : 'instant' });
   }
 
   /* ---------- Số đếm và biểu đồ ---------- */
