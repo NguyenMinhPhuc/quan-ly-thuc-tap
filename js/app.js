@@ -18,12 +18,16 @@
 
   /* ---------- Tải dữ liệu và vẽ ---------- */
   let loadedAt = 0;
-  // Trang đăng nhập chưa đọc được thông số nên nhớ tên công cụ trên máy này
+  // Trang đăng nhập chưa đọc được thông số nên nhớ tên công cụ và màu trên máy này
   const NAME = 'qltt.name';
   const toolName = () => (state.user ? TT.settings.app.name : localStorage.getItem(NAME) || TT.settings.app.name);
+  const COLOR = 'qltt.color';
+  try { TT.paint(TT.check.color(localStorage.getItem(COLOR) || TT.settings.app.color)); } catch { /* màu đã nhớ bị sửa hỏng: dùng màu gốc trong css */ }
   function applySettings(saved) {
     TT.useSettings(saved);
-    try { localStorage.setItem(NAME, TT.settings.app.name); } catch { /* bộ nhớ đầy: trang đăng nhập hiện tên cũ */ }
+    const { name, color } = TT.settings.app;
+    TT.paint(color);
+    try { localStorage.setItem(NAME, name); localStorage.setItem(COLOR, color); } catch { /* bộ nhớ đầy: trang đăng nhập hiện tên và màu cũ */ }
   }
   async function refresh() {
     const [batches, settings] = await Promise.all([store.listBatches(), store.loadSettings()]);
@@ -607,6 +611,10 @@
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
     if (el && actions[el.dataset.act]) { e.preventDefault(); guard(() => actions[el.dataset.act](el)); }
+  });
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-suggest-go]');
+    if (go) guard(() => TT.suggest.run(go.parentElement, state.data));
   });
   document.addEventListener('submit', async (e) => {
     const name = e.target.dataset.form;

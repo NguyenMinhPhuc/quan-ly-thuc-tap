@@ -377,6 +377,19 @@ test('khôi phục: từ chối file hỏng, file của nơi lưu khác', () => 
   assert.throws(() => TT.readBackup(JSON.stringify({ ...good, logs: [{ id: 'a/b', batchId: 'x' }] }), 'firebase'), /bị hỏng/);
 });
 
+test('màu chủ đạo: màu nhạt bị từ chối, màu hỏng về mặc định, các màu có sẵn đều dùng được', () => {
+  const { app, ai } = TT.DEFAULTS;
+  assert.equal(TT.check.settings({ app: { ...app, color: '#1F4E9C' }, ai }).app.color, '#1f4e9c');
+  assert.throws(() => TT.check.settings({ app: { ...app, color: '#ffd54a' }, ai }), /quá nhạt/);
+  assert.throws(() => TT.check.settings({ app: { ...app, color: 'red;x' }, ai }), /chọn màu/);
+  Object.keys(TT.COLORS).forEach((hex) => assert.equal(TT.check.color(hex), hex));
+  TT.useSettings({ app: { color: 'url(x)' } });
+  assert.equal(TT.settings.app.color, app.color);
+  assert.deepEqual(TT.palette(app.color), {});
+  assert.equal(TT.palette('#1f4e9c')['--violet-wash'], '#edf1f7');
+  TT.useSettings();
+});
+
 test('AI: mẫu của dịch vụ cũ được đổi về mẫu mặc định, khóa phải đúng dạng', () => {
   TT.useSettings({ ai: { model: 'gemini-3.8-flash', pass: 6 }, key: { value: 'k' } });
   assert.deepEqual([TT.settings.ai.model, TT.settings.ai.pass, TT.settings.key], ['openai/gpt-oss-120b', 6, 'k']);

@@ -8,7 +8,7 @@
 
   const DEFAULTS = {
     app: {
-      name: 'Sổ thực tập',
+      name: 'Sổ thực tập', color: '#4a2c82',
       grades: [9, 8, 7, 5], // điểm thấp nhất của từng loại trong TT.GRADES, trừ loại cuối
       dueDays: 14, redueDays: 3, allowLate: true,
       report: TT.DEFAULT_REPORT,
@@ -17,6 +17,36 @@
     },
     ai: { model: 'openai/gpt-oss-120b', auto: true, pass: 5, splitNote: '', gradeNote: '' },
   };
+  const COLORS = { '#4a2c82': 'Tím mực', '#1f4e9c': 'Xanh mực', '#0b6167': 'Xanh cổ vịt', '#1f6b3a': 'Xanh lá', '#8c2138': 'Đỏ đô', '#7a4614': 'Nâu', '#3d4451': 'Xám than' };
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  /** Pha màu chủ đạo với trắng (255) hoặc đen (0); keep là phần giữ lại. */
+  const mix = (hex, keep, to = 255) => `#${rgb(hex).map((c) => Math.round(c * keep + to * (1 - keep)).toString(16).padStart(2, '0')).join('')}`;
+  /** Độ tương phản với chữ trắng, theo công thức của WCAG. */
+  const contrast = (hex) => {
+    const [r, g, b] = rgb(hex).map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+  };
+  /** Mọi sắc độ trong css/style.css suy ra từ một màu; màu gốc thì dùng nguyên bộ trong file css. */
+  const palette = (hex) => (hex === DEFAULTS.app.color ? {} : {
+    '--violet': hex, '--violet-deep': mix(hex, 0.76, 0), '--violet-dark': mix(hex, 0.57, 0), '--violet-wash': mix(hex, 0.08),
+    '--line': mix(hex, 0.18), '--grid': mix(hex, 0.26), '--grid-soft': mix(hex, 0.11), '--desk': mix(hex, 0.05), '--row': mix(hex, 0.03),
+    '--focus': mix(hex, 0.55), '--field': mix(hex, 0.5), '--on-violet': mix(hex, 0.14), '--on-violet-soft': mix(hex, 0.22),
+  });
+  const SHADES = Object.keys(palette('#000000'));
+  function paint(hex) {
+    const { style } = document.documentElement;
+    const colors = palette(hex);
+    SHADES.forEach((name) => (colors[name] ? style.setProperty(name, colors[name]) : style.removeProperty(name)));
+    const icon = document.querySelector('link[rel=icon]');
+    icon.href = icon.href.replace(/fill='%23[0-9a-f]{6}'/, `fill='%23${hex.slice(1)}'`);
+  }
+  check.color = (value) => {
+    const hex = String(value || '').toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(hex)) fail('Hãy chọn màu chủ đạo.');
+    if (contrast(hex) < 5) fail('Màu này quá nhạt, chữ trắng trên nền sẽ khó đọc. Hãy chọn sắc đậm hơn.');
+    return hex;
+  };
+
   /** Các mẫu trên Groq dùng được ở gói miễn phí và trả lời đúng khuôn JSON. */
   const MODELS = { 'openai/gpt-oss-120b': 'GPT-OSS 120B', 'qwen/qwen3.8-27b': 'Qwen 3.8 27B' };
 
@@ -24,6 +54,7 @@
   function useSettings(saved) {
     const app = { ...DEFAULTS.app, ...saved?.app };
     app.limits = { ...DEFAULTS.app.limits, ...saved?.app?.limits };
+    try { app.color = check.color(app.color); } catch { app.color = DEFAULTS.app.color; }
     const ai = { ...DEFAULTS.ai, ...saved?.ai };
     if (!(ai.model in MODELS)) ai.model = DEFAULTS.ai.model; // mẫu của dịch vụ cũ hoặc đã bỏ
     TT.settings = { app, ai, key: saved?.key?.value || '', off: Boolean(saved?.off) };
@@ -60,7 +91,7 @@
     if (!(ai.model in MODELS)) fail('Hãy chọn mẫu AI.');
     return {
       app: {
-        name, grades, limits, allowLate: Boolean(app.allowLate), report: check.report(app.report),
+        name, color: check.color(app.color), grades, limits, allowLate: Boolean(app.allowLate), report: check.report(app.report),
         dueDays: number(app.dueDays, 'Số ngày làm mặc định', 1, 365), redueDays: number(app.redueDays, 'Số ngày sửa bài', 1, 90),
       },
       ai: {
@@ -76,6 +107,6 @@
     return key;
   };
 
-  Object.assign(TT, { DEFAULTS, MODELS, useSettings });
+  Object.assign(TT, { DEFAULTS, MODELS, COLORS, palette, paint, useSettings });
   useSettings();
 })(window.TT);

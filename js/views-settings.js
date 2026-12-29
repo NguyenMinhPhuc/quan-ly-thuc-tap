@@ -22,7 +22,10 @@
       <header class="page-head"><div><h1>Cài đặt</h1><p>Áp dụng cho mọi đợt và mọi máy đăng nhập vào công cụ.</p></div></header>
       ${off ? html`<p class="warn">Chưa lưu được cài đặt: quy tắc Firestore mới chưa được triển khai. Công cụ đang chạy bằng thông số mặc định.</p>` : ''}
       <form data-form="settings" class="settings">
-        ${section('Chung', 'Tên hiện ở góc trang và trên màn hình đăng nhập.', html`<label>Tên công cụ<input name="name" value="${app.name}" maxlength="40"></label>`)}
+        ${section('Chung', 'Tên và màu hiện trên mọi trang, kể cả màn hình đăng nhập.', html`<label>Tên công cụ<input name="name" value="${app.name}" maxlength="40"></label>
+          <fieldset class="colors"><legend>Màu chủ đạo</legend>${Object.entries(TT.COLORS).map(([hex, label]) => html`<label><input type="radio" name="color" value="${hex}" ${hex === app.color ? html`checked` : ''}><i style="background:${hex}"></i>${label}</label>`)}
+            <label><input type="radio" name="color" value="other" ${app.color in TT.COLORS ? '' : html`checked`}><input type="color" name="otherColor" value="${app.color}" aria-label="Chọn màu khác">Màu khác</label></fieldset>
+          <p class="muted" role="status" data-color-note>Bấm để xem thử. Lưu cài đặt thì mọi người mới thấy.</p>`)}
         ${section('Xếp loại', 'Điểm thấp nhất để đạt mỗi loại. Đổi ở đây thì kết quả của các đợt cũ cũng xếp loại lại.', html`
           <div class="set-row">${app.grades.map((g, i) => num('grade', TT.GRADES[i], g, 'trở lên'))}</div><div data-ruler>${ruler(app.grades)}</div>`)}
         ${section('Hạn nộp', 'Số ngày chỉ là gợi ý khi giao việc, bạn vẫn sửa được từng hạn.', html`
@@ -41,12 +44,23 @@
             : html`<p class="actions set-test"><button type="button" data-act="ai-key" ${off ? html`disabled` : ''}>Nhập khóa AI</button><span class="muted">AI đang tắt vì chưa có khóa. Khóa của Groq miễn phí, không cần thẻ.</span></p>`}
           ${check('auto', 'Tự chấm bài mới nộp khi bạn mở trang', ai.auto, 'Bỏ chọn thì AI chỉ chấm khi bạn bấm nút ở trang Theo dõi.')}
           <div class="set-row">${num('pass', 'Duyệt nhanh từ', ai.pass, 'điểm')}</div>
-          <label>Yêu cầu thêm khi tách việc<textarea name="splitNote" rows="3" maxlength="2000" placeholder="Ví dụ: mỗi việc không quá 5 ngày, luôn có một việc viết tài liệu">${ai.splitNote}</textarea></label>
-          <label>Yêu cầu thêm khi chấm bài<textarea name="gradeNote" rows="3" maxlength="2000" placeholder="Ví dụ: không có số liệu minh chứng thì mục Kết quả tối đa nửa số điểm">${ai.gradeNote}</textarea><small>Sinh viên không thấy phần này.</small></label>`)}
+          <label>Yêu cầu thêm khi tách việc<textarea name="splitNote" rows="3" maxlength="2000" placeholder="Ví dụ: mỗi việc không quá 5 ngày, luôn có một việc viết tài liệu">${ai.splitNote}</textarea></label>${TT.suggest.bar('splitNote')}
+          <label>Yêu cầu thêm khi chấm bài<textarea name="gradeNote" rows="3" maxlength="2000" placeholder="Ví dụ: không có số liệu minh chứng thì mục Kết quả tối đa nửa số điểm">${ai.gradeNote}</textarea><small>Sinh viên không thấy phần này.</small></label>${TT.suggest.bar('gradeNote')}`)}
         <div class="set-save"><p class="form-error" role="alert"></p><button class="primary" ${off ? html`hidden` : ''}>Lưu cài đặt</button><button type="button" class="link quiet" data-act="settings-reset" ${off ? html`hidden` : ''}>Khôi phục mặc định</button></div>
       </form>
       <section class="set"><div><h2>Hệ thống</h2><p class="muted">Chỉ để xem.</p></div>
         <dl class="info"><div><dt>Dữ liệu nằm ở</dt><dd>${store.kind === 'local' ? 'Trình duyệt này' : `Firebase, ${window.TT_FIREBASE.projectId}`}</dd></div><div><dt>Số đợt</dt><dd>${state.batches.length}</dd></div><div><dt>Tài khoản Admin</dt><dd>${state.user.username}</dd></div></dl></section>`;
+  }
+
+  const pickedColor = (f) => (f.get('color') === 'other' ? f.get('otherColor') : f.get('color'));
+  /** Đổi màu cả trang để xem thử; màu quá nhạt thì chỉ báo, không đổi. */
+  function tryColor(form) {
+    const note = form.querySelector('[data-color-note]');
+    try {
+      TT.paint(TT.check.color(pickedColor(new FormData(form))));
+      note.className = 'muted';
+      note.textContent = 'Đang xem thử. Bấm "Lưu cài đặt" để áp dụng cho mọi người.';
+    } catch (e) { note.className = 'stamp'; note.textContent = e.message; }
   }
 
   /** Nối thước điểm và phần soạn mẫu báo cáo sau mỗi lần vẽ. */
@@ -55,13 +69,15 @@
     if (!form) return;
     TT.reportViews.wire(form);
     form.addEventListener('input', (e) => {
+      if (e.target.name === 'otherColor') form.querySelector('[name=color][value=other]').checked = true;
+      if (e.target.name === 'color' || e.target.name === 'otherColor') tryColor(form);
       if (e.target.name === 'grade') form.querySelector('[data-ruler]').innerHTML = TT.render(ruler([...form.querySelectorAll('[name=grade]')].map((i) => toNumber(i.value))));
     });
   }
 
   const read = (f, form) => ({
     app: {
-      name: f.get('name'), grades: f.getAll('grade'), dueDays: f.get('dueDays'), redueDays: f.get('redueDays'), allowLate: f.has('allowLate'),
+      name: f.get('name'), color: pickedColor(f), grades: f.getAll('grade'), dueDays: f.get('dueDays'), redueDays: f.get('redueDays'), allowLate: f.has('allowLate'),
       report: TT.reportViews.read(form), limits: Object.fromEntries(Object.keys(TT.DEFAULTS.app.limits).map((k) => [k, f.get(k)])),
     },
     ai: { model: f.get('model'), auto: f.has('auto'), pass: f.get('pass'), splitNote: f.get('splitNote'), gradeNote: f.get('gradeNote') },

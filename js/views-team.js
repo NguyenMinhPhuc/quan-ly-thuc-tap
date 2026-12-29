@@ -56,14 +56,14 @@
     <label>Hạn<input name="due" type="date" value="${item.due}"></label>
     <label class="narrow">Hệ số<input name="weight" type="number" min="0.5" step="0.5" value="${item.weight}"></label>
     <button type="button" class="link quiet" data-remove aria-label="Bỏ việc này">Bỏ</button>
-    <label class="full">Yêu cầu<input name="desc" value="${item.desc}" placeholder="Không bắt buộc"></label>
+    <label class="full">Yêu cầu<input name="desc" value="${item.desc}" placeholder="Không bắt buộc"></label>${TT.suggest.bar('step')}
     <div class="full-row">${TT.reportViews.editor(item.report || TT.settings.app.report)}</div></li>`;
 
   const splitForm = (data) => {
     const { templates } = team(data.batch);
     return html`
       <label>Công việc lớn<input name="job" autofocus placeholder="Ví dụ: Trang đăng ký câu lạc bộ"></label>
-      <label>${TT.ai.ready ? 'Mô tả công việc cho AI đọc' : 'Mô tả chung, sẽ kèm vào từng việc'}<textarea name="jobDesc" rows="${TT.ai.ready ? 6 : 2}" placeholder="${TT.ai.ready ? 'Mục tiêu, chức năng cần có, công nghệ, sản phẩm phải nộp' : ''}"></textarea></label>
+      <label>${TT.ai.ready ? 'Mô tả công việc cho AI đọc' : 'Mô tả chung, sẽ kèm vào từng việc'}<textarea name="jobDesc" rows="${TT.ai.ready ? 6 : 2}" placeholder="${TT.ai.ready ? 'Mục tiêu, chức năng cần có, công nghệ, sản phẩm phải nộp' : ''}"></textarea></label>${TT.suggest.bar('job')}
       <div class="grid3"><label>${TT.ai.ready ? 'Cách tách' : 'Mẫu tách việc'}<select name="template">${TT.ai.ready ? html`<option value="">AI đọc mô tả</option>` : ''}${templates.map((t) => html`<option value="${t.id}">${t.name}</option>`)}</select></label>
       <label>Bắt đầu<input name="start" type="date" value="${TT.today()}"></label><label>Hạn chung<input name="end" type="date" value="${data.batch.end && data.batch.end > TT.today() ? data.batch.end : TT.addDays(TT.today(), TT.settings.app.dueDays)}"></label></div>
       ${data.students.some((s) => (s.roles || []).length) ? '' : html`<p class="warn">Chưa bạn nào có vai trò. Vào mục Vai trò để gán, hoặc chọn người cho từng việc bên dưới.</p>`}
@@ -149,7 +149,7 @@
     <label class="narrow">Giai đoạn<input name="phase" type="number" min="1" step="1" value="${s.phase}"></label>
     <label class="narrow">Hệ số<input name="weight" type="number" min="0.5" step="0.5" value="${s.weight}"></label>
     <button type="button" class="link quiet" data-remove aria-label="Bỏ bước này">Bỏ</button>
-    <label class="full">Yêu cầu<input name="desc" value="${s.desc}" placeholder="Không bắt buộc"></label>
+    <label class="full">Yêu cầu<input name="desc" value="${s.desc}" placeholder="Không bắt buộc"></label>${TT.suggest.bar('step')}
     <div class="full-row">${TT.reportViews.editor(s.report || TT.settings.app.report)}</div></li>`;
   const templateForm = (t, roles) => html`<label>Tên mẫu<input name="name" value="${t.name}" autofocus></label>
     <p class="muted">Các bước cùng giai đoạn làm song song và chung hạn nộp.</p>

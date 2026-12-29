@@ -90,7 +90,7 @@
         <label>Tình trạng<select name="status">${options(ENROL, s.status)}</select></label>
         <label>Điểm tổng kết<input name="finalScore" inputmode="decimal" value="${s.finalScore ?? ''}" placeholder="${r.evaluation.complete ? 'Theo phiếu ' + fmtNum(r.evaluation.total, 2) : r.average === null ? 'Chưa có điểm' : 'Tạm tính ' + fmtNum(r.average, 2)}"></label>
       </div>
-      <label>Nhận xét chung<textarea name="finalNote" rows="2">${s.finalNote}</textarea></label>
+      <label>Nhận xét chung<textarea name="finalNote" rows="2">${s.finalNote}</textarea></label>${TT.suggest.bar('final', s.id)}
       <h3>Công việc (${r.count.done}/${r.total} hoàn thành)</h3>
       ${mine.length ? html`<ul class="lines">${mine.map((a) => html`<li><span>${taskOf.get(a.taskId).title}</span><span>${chip(a.status)} ${TT.hasScore(a.score) ? fmtNum(a.score) + ' điểm' : ''}</span></li>`)}</ul>` : html`<p class="muted">Chưa được giao việc nào.</p>`}
       <h3>Nhật ký tuần (tổng ${fmtNum(r.hours) || 0} giờ)</h3>
@@ -124,7 +124,7 @@
     const all = !task.id || task.forAll;
     return html`
       <label>Tên việc<input name="title" value="${task.title}" required autofocus></label>
-      <label>Mô tả, yêu cầu cần nộp<textarea name="desc" rows="4">${task.desc}</textarea></label>
+      <label>Mô tả, yêu cầu cần nộp<textarea name="desc" rows="4">${task.desc}</textarea></label>${TT.suggest.bar('desc')}
       <div class="grid2"><label>Hạn nộp<input name="due" type="date" value="${task.due}"></label>
       <label>Hệ số<input name="weight" type="number" min="0.5" step="0.5" value="${task.weight || 1}"></label></div>
       ${TT.reportViews.editor(task.id ? task.report || [] : TT.settings.app.report)}
@@ -153,7 +153,7 @@
       <label>Kết luận<select name="status">${options(STATUS, status)}</select></label>
       <label data-redue ${status === 'revise' ? '' : html`hidden`}>Hạn nộp lại<input name="redue" type="date" value="${redue}"></label>
       <div class="marks"><div><label>Điểm<input name="score" inputmode="decimal" autocomplete="off" aria-description="Từ 0 đến 10" value="${ai ? ai.score : old.score ?? ''}"></label></div>
-      <div><label>Lời phê<textarea name="feedback" rows="5">${ai ? ai.feedback : old.feedback}</textarea></label></div></div></div></div>`;
+      <div><label>Lời phê<textarea name="feedback" rows="5">${ai ? ai.feedback : old.feedback}</textarea></label>${TT.suggest.bar('feedback', a.id)}</div></div></div></div>`;
   }
 
   /* ---------- Thống kê ---------- */

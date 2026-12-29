@@ -21,7 +21,7 @@
     return html`${role === 'admin' ? html`<p><strong>${fullName(student)}</strong> <span class="muted">${student.mssv}, ${student.class}</span></p>` : ''}
       ${list.length ? html`<ol class="talk">${list.map((c) => html`<li class="${c.by === me ? 'mine' : ''}"><p class="who-said"><strong>${name(c.by)}</strong> <time>${stamp(c.createdAt)}</time></p><p class="pre">${c.text}</p></li>`)}</ol>`
         : html`<p class="muted">${role === 'admin' ? 'Chưa có tin nào. Sinh viên sẽ thấy tin của bạn trong mục Thông báo.' : 'Vướng chỗ nào trong việc này thì hỏi giảng viên ở đây. Chỉ bạn và giảng viên đọc được.'}</p>`}
-      <label>${list.length ? 'Trả lời' : 'Nội dung'}<textarea name="text" rows="3" maxlength="5000" autofocus></textarea></label>`;
+      <label>${list.length ? 'Trả lời' : 'Nội dung'}<textarea name="text" rows="3" maxlength="5000" autofocus></textarea></label>${role === 'admin' ? TT.suggest.bar('reply', a.id) : ''}`;
   };
 
   /* ---------- Các lần nộp trước ---------- */
@@ -77,7 +77,7 @@
       <label>Tên buổi gặp<input name="title" value="${m.title || ''}" placeholder="Ví dụ: Họp tiến độ tuần 2" autofocus></label>
       <div class="grid3"><label>Ngày<input name="date" type="date" value="${m.date || ''}"></label><label>Bắt đầu<input name="start" type="time" value="${m.start || ''}"></label><label>Kết thúc<input name="end" type="time" value="${m.end || ''}"></label></div>
       <label>Địa điểm hoặc liên kết họp<input name="place" value="${m.place || ''}" placeholder="Phòng học, hoặc https://meet.google.com/..."></label>
-      <label>Cần chuẩn bị gì (nếu có)<textarea name="note" rows="2">${m.note || ''}</textarea></label>
+      <label>Cần chuẩn bị gì (nếu có)<textarea name="note" rows="2">${m.note || ''}</textarea></label>${TT.suggest.bar('meeting')}
       ${m.id ? '' : html`<label>Số buổi, lặp lại hằng tuần<input name="repeat" type="number" min="1" max="20" value="1"></label>`}
       <fieldset><legend>Mời</legend>
         <label class="check"><input type="checkbox" name="forAll" ${all ? html`checked` : ''}> Cả đợt, kể cả bạn được thêm sau</label>

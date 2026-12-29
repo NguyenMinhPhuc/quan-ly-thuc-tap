@@ -123,7 +123,7 @@
       <ul class="scores">${r.evaluation.items.map((x) => html`<li><label><span>${x.name}<small>${fmtNum(x.weight, 2)}%${x.source === 'manual' ? '' : `, ${x.auto === null ? 'chưa tự tính được' : `tự tính ${fmtNum(x.auto, 2)}, nhập số khác nếu muốn sửa`}`}</small></span>
         <input name="score-${x.id}" data-weight="${x.weight}" data-auto="${x.auto ?? ''}" inputmode="decimal" autocomplete="off" value="${x.typed === null ? '' : fmtNum(x.typed, 2)}" placeholder="${x.auto === null ? '0 đến 10' : fmtNum(x.auto, 2)}"></label></li>`)}</ul>
       ${r.override ? html`<p class="warn">Bạn đã nhập điểm tổng kết riêng là ${fmtNum(r.final, 2)} trong hồ sơ sinh viên, nên điểm đó được dùng thay cho tổng bên dưới.</p>` : ''}
-      <div class="marks"><div><dt>Tổng</dt><output class="score" data-total></output></div><div><label>Lời phê<textarea name="finalNote" rows="4">${s.finalNote}</textarea></label></div></div>`;
+      <div class="marks"><div><dt>Tổng</dt><output class="score" data-total></output></div><div><label>Lời phê<textarea name="finalNote" rows="4">${s.finalNote}</textarea></label>${TT.suggest.bar('final', s.id)}</div></div>`;
   }
   function wireEvaluation(el) {
     const show = () => {
