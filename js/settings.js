@@ -15,16 +15,18 @@
       // "soon" là nên nhắc, "now" là cần liên hệ ngay. Tính bằng ngày, trừ khi ghi khác ở trang Cài đặt
       limits: { dueSoon: 2, quietSoon: 7, quietNow: 14, overdueNow: 7, overdueTasksNow: 2, weeksNow: 2, absentNow: 2, lowScore: 5 },
     },
-    ai: { model: window.TT_FIREBASE?.ai?.model || 'gemini-3.8-flash', auto: true, pass: 5, splitNote: '', gradeNote: '' },
+    ai: { model: 'openai/gpt-oss-120b', auto: true, pass: 5, splitNote: '', gradeNote: '' },
   };
-  /** Các mẫu Gemini dùng được ở gói miễn phí. */
-  const MODELS = { 'gemini-3.8-flash': 'Gemini 3.8 Flash (kỹ hơn)', 'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite (nhanh, nhẹ hơn)' };
+  /** Các mẫu trên Groq dùng được ở gói miễn phí và trả lời đúng khuôn JSON. */
+  const MODELS = { 'openai/gpt-oss-120b': 'GPT-OSS 120B', 'qwen/qwen3.8-27b': 'Qwen 3.8 27B' };
 
   /** saved có thể thiếu phần chưa lưu lần nào; off là nơi lưu chưa nhận trang Cài đặt. */
   function useSettings(saved) {
     const app = { ...DEFAULTS.app, ...saved?.app };
     app.limits = { ...DEFAULTS.app.limits, ...saved?.app?.limits };
-    TT.settings = { app, ai: { ...DEFAULTS.ai, ...saved?.ai }, off: Boolean(saved?.off) };
+    const ai = { ...DEFAULTS.ai, ...saved?.ai };
+    if (!(ai.model in MODELS)) ai.model = DEFAULTS.ai.model; // mẫu của dịch vụ cũ hoặc đã bỏ
+    TT.settings = { app, ai, key: saved?.key?.value || '', off: Boolean(saved?.off) };
   }
 
   const number = (value, label, min, max, whole = true) => {
@@ -55,17 +57,23 @@
       lowScore: number(l.lowScore, 'Điểm trung bình thấp', 0, 10, false),
     };
     if (limits.quietNow < limits.quietSoon) fail('Số ngày không cập nhật để liên hệ ngay không được ít hơn số ngày để nhắc.');
-    if (!clean(ai.model)) fail('Hãy chọn mẫu AI.');
+    if (!(ai.model in MODELS)) fail('Hãy chọn mẫu AI.');
     return {
       app: {
         name, grades, limits, allowLate: Boolean(app.allowLate), report: check.report(app.report),
         dueDays: number(app.dueDays, 'Số ngày làm mặc định', 1, 365), redueDays: number(app.redueDays, 'Số ngày sửa bài', 1, 90),
       },
       ai: {
-        model: clean(ai.model), auto: Boolean(ai.auto), pass: number(ai.pass, 'Điểm duyệt nhanh', 0, 10, false),
+        model: ai.model, auto: Boolean(ai.auto), pass: number(ai.pass, 'Điểm duyệt nhanh', 0, 10, false),
         splitNote: note(ai.splitNote, 'Yêu cầu khi tách việc'), gradeNote: note(ai.gradeNote, 'Yêu cầu khi chấm bài'),
       },
     };
+  };
+
+  check.aiKey = (value) => {
+    const key = String(value || '').trim();
+    if (!/^gsk_[A-Za-z0-9]{20,200}$/.test(key)) fail('Khóa của Groq bắt đầu bằng gsk_. Hãy chép lại đủ cả dòng.');
+    return key;
   };
 
   Object.assign(TT, { DEFAULTS, MODELS, useSettings });

@@ -18,7 +18,6 @@
   function page(state, store) {
     const { app, ai, off } = TT.settings;
     const at = app.limits;
-    const models = { ...(ai.model in TT.MODELS ? {} : { [ai.model]: ai.model }), ...TT.MODELS };
     return html`
       <header class="page-head"><div><h1>Cài đặt</h1><p>Áp dụng cho mọi đợt và mọi máy đăng nhập vào công cụ.</p></div></header>
       ${off ? html`<p class="warn">Chưa lưu được cài đặt: quy tắc Firestore mới chưa được triển khai. Công cụ đang chạy bằng thông số mặc định.</p>` : ''}
@@ -37,8 +36,9 @@
             ${num('absentNow', 'Vắng không phép từ', at.absentNow, 'buổi')}${num('lowScore', 'Điểm trung bình dưới', at.lowScore, 'điểm')}</div>
           <h3>Nên nhắc</h3><div class="set-row">${num('quietSoon', 'Không cập nhật trên', at.quietSoon, 'ngày')}${num('dueSoon', 'Chưa bắt đầu khi còn', at.dueSoon, 'ngày')}</div>`)}
         ${section('AI', 'Điểm AI luôn là đề xuất, bạn duyệt mới thành điểm.', html`
-          <label>Mẫu AI<select name="model">${Object.entries(models).map(([id, label]) => html`<option value="${id}" ${id === ai.model ? html`selected` : ''}>${label}</option>`)}</select></label>
-          ${TT.ai.ready ? html`<p class="actions set-test"><button type="button" data-act="ai-test">Kiểm tra AI</button><span class="muted" role="status" data-ai-result>Gọi thử một câu ngắn, không gửi dữ liệu sinh viên.</span></p>` : html`<p class="muted set-test">AI chưa được bật ở bản này.</p>`}
+          <label>Mẫu AI<select name="model">${Object.entries(TT.MODELS).map(([id, label]) => html`<option value="${id}" ${id === ai.model ? html`selected` : ''}>${label}</option>`)}</select></label>
+          ${TT.ai.ready ? html`<p class="actions set-test"><button type="button" data-act="ai-test">Kiểm tra AI</button><button type="button" data-act="ai-key">Đổi khóa</button><span class="muted" role="status" data-ai-result>Đang dùng khóa có đuôi ${TT.settings.key.slice(-4)}. Gọi thử không gửi dữ liệu sinh viên.</span></p>`
+            : html`<p class="actions set-test"><button type="button" data-act="ai-key" ${off ? html`disabled` : ''}>Nhập khóa AI</button><span class="muted">AI đang tắt vì chưa có khóa. Khóa của Groq miễn phí, không cần thẻ.</span></p>`}
           ${check('auto', 'Tự chấm bài mới nộp khi bạn mở trang', ai.auto, 'Bỏ chọn thì AI chỉ chấm khi bạn bấm nút ở trang Theo dõi.')}
           <div class="set-row">${num('pass', 'Duyệt nhanh từ', ai.pass, 'điểm')}</div>
           <label>Yêu cầu thêm khi tách việc<textarea name="splitNote" rows="3" maxlength="2000" placeholder="Ví dụ: mỗi việc không quá 5 ngày, luôn có một việc viết tài liệu">${ai.splitNote}</textarea></label>
@@ -67,5 +67,12 @@
     ai: { model: f.get('model'), auto: f.has('auto'), pass: f.get('pass'), splitNote: f.get('splitNote'), gradeNote: f.get('gradeNote') },
   });
 
-  TT.settingsViews = { page, wire, read };
+  const keyForm = () => html`
+    <ol class="steps"><li>Mở ${TT.ui.link('https://console.groq.com/keys')} và đăng ký bằng email hoặc tài khoản Google.</li>
+      <li>Bấm <strong>Create API Key</strong>, đặt tên bất kỳ, rồi bấm <strong>Submit</strong>.</li><li>Chép dòng bắt đầu bằng <code>gsk_</code> và dán vào đây.</li></ol>
+    <label>Khóa AI<input name="key" type="password" autocomplete="off" spellcheck="false" autofocus></label>
+    <p class="muted">Chỉ tài khoản Admin đọc được khóa. Đừng gửi khóa cho ai hay dán vào chỗ khác.</p>
+    ${TT.settings.key ? html`<label class="check"><input type="checkbox" name="remove"> <span>Xóa khóa đang dùng và tắt AI</span></label>` : ''}`;
+
+  TT.settingsViews = { page, wire, read, keyForm };
 })(window.TT);

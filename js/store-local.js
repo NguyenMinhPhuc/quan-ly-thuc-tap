@@ -316,13 +316,34 @@
     },
     async saveSettings(input) {
       need('admin');
-      write('settings', Object.entries(check.settings(input)).map(([id, row]) => ({ id, ...row })));
+      write('settings', [...read('settings').filter((r) => r.id === 'key'), ...Object.entries(check.settings(input)).map(([id, row]) => ({ id, ...row }))]);
+    },
+    /** Khóa AI để dòng riêng: chỉ Admin nhận, không vào file sao lưu. Trống là xóa khóa. */
+    async saveAiKey(value) {
+      need('admin');
+      write('settings', [...read('settings').filter((r) => r.id !== 'key'), ...(value ? [{ id: 'key', value: check.aiKey(value) }] : [])]);
     },
 
     async exportAll() {
       need('admin');
-      return JSON.stringify({ app: 'quan-ly-thuc-tap', version: 1, savedAt: now(), ...Object.fromEntries(TABLES.map((t) => [t, read(t)])) });
+      return JSON.stringify({ app: 'quan-ly-thuc-tap', version: 1, savedAt: now(), ...Object.fromEntries(TABLES.map((t) => [t, t === 'settings' ? read(t).filter((r) => r.id !== 'key') : read(t)])) });
     },
+    /** ops: danh sách từ TT.restorePlan. */
+    async writeRows(ops) {
+      need('admin');
+      for (const t of TABLES) {
+        const key = t === 'users' ? 'username' : 'id';
+        const mine = ops.filter(([, table]) => table === t);
+        if (!mine.length) continue;
+        const rows = new Map(read(t).map((r) => [r[key], r]));
+        for (const [kind, , id, data] of mine) {
+          if (kind === 'delete') rows.delete(id);
+          else rows.set(id, { ...(kind === 'update' ? rows.get(id) : {}), ...data, [key]: id });
+        }
+        write(t, [...rows.values()]);
+      }
+    },
+    /** Thay toàn bộ dữ liệu, dùng khi mở công cụ trên trình duyệt mới. */
     async restoreAll(text) {
       if (!(await store.needsSetup())) need('admin');
       let d;

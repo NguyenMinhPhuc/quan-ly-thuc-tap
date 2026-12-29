@@ -523,6 +523,10 @@ form .hint { margin-bottom: 12px; }
 .set .check { align-items: flex-start; margin-bottom: 14px; }
 .set .check input { margin-top: 2px; }
 .set .info { margin: 0; }
+.stack > * + * { margin-top: 12px; }
+.steps + label { margin-top: 16px; }
+.dialog-body .check { align-items: flex-start; margin-bottom: 12px; }
+.restore-exact { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .set-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0 20px; align-items: end; }
 .set-num span { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-weight: 400; color: var(--muted); }
 .set-num input { width: 68px; margin: 0; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; }

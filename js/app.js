@@ -69,7 +69,13 @@
         const a = list[list.length - state.grading];
         tried.add(key(a));
         if (route() === 'theo-doi') draw();
-        await store.saveAiGrade(a.id, await TT.ai.grade(a, taskOf.get(a.taskId), data));
+        let grade;
+        try { grade = await TT.ai.grade(a, taskOf.get(a.taskId), data); } catch (e) {
+          if (!e.onlyThis) throw e; // lỗi chung như hết lượt, sai khóa thì dừng; bài quá dài thì chỉ bỏ qua bài đó
+          error = e;
+          continue;
+        }
+        await store.saveAiGrade(a.id, grade);
       }
     } catch (e) { error = e; list.forEach((a) => tried.add(key(a))); }
     state.grading = 0;
@@ -131,6 +137,7 @@
     const r = route();
     let view;
     if (isAdmin() && r === 'cai-dat') view = TT.settingsViews.page(state, store);
+    else if (isAdmin() && r === 'sao-luu') view = TT.backupViews.page(state, store);
     else if (isAdmin() && (r === 'dot' || !state.data)) view = TT.admin.batches(state);
     else if (!state.data) view = TT.ui.empty('Bạn chưa có trong đợt thực tập nào', 'Hãy báo giảng viên phụ trách kiểm tra lại danh sách và email của bạn.');
     else view = area().views[r](state.data, state);
@@ -364,7 +371,35 @@
       const b = state.batches.find((x) => x.id === el.dataset.id);
       confirmBox('Xóa đợt thực tập', `Xóa "${b.name}" cùng toàn bộ sinh viên, việc, điểm và nhật ký của đợt. Không khôi phục được nếu chưa sao lưu.`, 'Xóa đợt', async () => { await store.deleteBatch(b.id); await refresh(); toast('Đã xóa đợt'); });
     },
-    async backup() { TT.download(`sao-luu-thuc-tap-${TT.today()}.json`, await store.exportAll(), 'application/json'); },
+    async backup() {
+      TT.download(`sao-luu-thuc-tap-${TT.today()}.json`, await store.exportAll(), 'application/json');
+      TT.backupViews.remember();
+      draw();
+      toast('Đã tải file sao lưu');
+    },
+    'restore-pick'() {
+      pickFile('.json', async (file) => {
+        const saved = TT.readBackup(await file.text(), store.kind);
+        const before = JSON.parse(await store.exportAll());
+        dialog({
+          title: 'Khôi phục dữ liệu', submit: 'Khôi phục', danger: true,
+          body: TT.backupViews.preview(before, saved),
+          async onSubmit(f) {
+            const pick = { batches: f.getAll('batch'), settings: f.has('settings'), exact: f.has('exact') };
+            if (!pick.batches.length && !pick.settings) TT.check.fail('Hãy chọn ít nhất một phần để khôi phục.');
+            const text = await store.exportAll(); // đọc lại: dữ liệu có thể đã đổi trong lúc xem trước
+            const { ops, added, changed } = TT.restorePlan(JSON.parse(text), saved, pick);
+            const gone = ops.filter(([kind]) => kind === 'delete').length;
+            if (ops.length) {
+              TT.download(`sao-luu-truoc-khoi-phuc-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.json`, text, 'application/json');
+              await store.writeRows(ops);
+            }
+            await refresh();
+            toast(ops.length ? `Đã khôi phục: thêm lại ${added}, sửa ${changed}, xóa ${gone} mục` : 'Dữ liệu đã giống file sao lưu, không có gì thay đổi');
+          },
+        });
+      });
+    },
     restore() {
       pickFile('.json', async (file) => {
         const text = await file.text();
@@ -522,6 +557,17 @@
     },
     'settings-reset'() {
       confirmBox('Khôi phục mặc định', 'Mọi thông số ở trang này trở về giá trị ban đầu, gồm cả mẫu báo cáo và yêu cầu cho AI. Việc đã giao và điểm đã chấm giữ nguyên.', 'Khôi phục', async () => { await store.saveSettings(TT.DEFAULTS); await refresh(); toast('Đã khôi phục mặc định'); });
+    },
+    'ai-key'() {
+      dialog({
+        title: 'Khóa AI của Groq', submit: 'Lưu khóa', body: TT.settingsViews.keyForm(),
+        async onSubmit(f) {
+          if (f.has('remove')) await store.saveAiKey('');
+          else await store.saveAiKey(TT.check.aiKey(f.get('key')));
+          await refresh();
+          toast(f.has('remove') ? 'Đã xóa khóa, AI đang tắt' : 'Đã lưu khóa. Bấm "Kiểm tra AI" để thử');
+        },
+      });
     },
     async 'ai-test'(el) {
       const out = root.querySelector('[data-ai-result]');
