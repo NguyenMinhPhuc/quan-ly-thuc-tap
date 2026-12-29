@@ -376,3 +376,12 @@ test('khôi phục: từ chối file hỏng, file của nơi lưu khác', () => 
   assert.throws(() => TT.readBackup(JSON.stringify({ ...good, version: 2 }), 'firebase'), /mới hơn/);
   assert.throws(() => TT.readBackup(JSON.stringify({ ...good, logs: [{ id: 'a/b', batchId: 'x' }] }), 'firebase'), /bị hỏng/);
 });
+
+test('AI: mẫu của dịch vụ cũ được đổi về mẫu mặc định, khóa phải đúng dạng', () => {
+  TT.useSettings({ ai: { model: 'gemini-3.8-flash', pass: 6 }, key: { value: 'k' } });
+  assert.deepEqual([TT.settings.ai.model, TT.settings.ai.pass, TT.settings.key], ['openai/gpt-oss-120b', 6, 'k']);
+  TT.useSettings();
+  assert.equal(TT.settings.key, '');
+  assert.equal(TT.check.aiKey(` gsk_${'a1'.repeat(15)}\n`), `gsk_${'a1'.repeat(15)}`);
+  assert.throws(() => TT.check.aiKey('AIza123'), /gsk_/);
+});

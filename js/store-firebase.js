@@ -45,7 +45,7 @@
     }
   }]));
 
-  async function openFirebaseStore({ emulators, ai, ...config }) {
+  async function openFirebaseStore({ emulators, ...config }) {
     for (const src of SDK) await loadScript(src);
     const firebase = window.firebase;
     firebase.initializeApp(config);
@@ -332,9 +332,9 @@
         await ref.update(check.reply(input, (await T('meetings').doc(row.meetingId).get()).data(), row));
       },
 
-      /** Thông số hệ thống ở settings/app (ai đăng nhập cũng đọc được) và settings/ai (chỉ Admin). */
+      /** Thông số hệ thống ở settings/app (ai đăng nhập cũng đọc được), settings/ai và settings/key (chỉ Admin). */
       async loadSettings() {
-        const ids = (await isAdmin()) ? ['app', 'ai'] : ['app'];
+        const ids = (await isAdmin()) ? ['app', 'ai', 'key'] : ['app'];
         try {
           const docs = await Promise.all(ids.map((id) => T('settings').doc(id).get()));
           return Object.fromEntries(docs.filter((d) => d.exists).map((d) => [d.id, d.data()]));
@@ -344,11 +344,14 @@
         }
       },
       async saveSettings(input) { await commit(Object.entries(check.settings(input)).map(([id, row]) => ['set', 'settings', id, row])); },
+      /** Khóa AI để document riêng: chỉ Admin đọc, không vào file sao lưu. Trống là xóa khóa. */
+      async saveAiKey(value) { await commit([value ? ['set', 'settings', 'key', { value: check.aiKey(value) }] : ['delete', 'settings', 'key']]); },
 
       async exportAll() {
         const out = { app: 'quan-ly-thuc-tap-firebase', version: 1, savedAt: now() };
         // Thiếu quyền ở bảng nào thì báo lỗi, không ghi bảng trống: file thiếu mà không ai biết còn tệ hơn không có file
         for (const table of ['batches', 'students', 'tasks', 'assignments', 'logs', ...LATER]) out[table] = rows(await T(table).get());
+        out.settings = out.settings.filter((r) => r.id !== 'key');
         out.weeks = out.weeks.map(weekRow);
         out.comments = out.comments.map(commentRow);
         return JSON.stringify(out);

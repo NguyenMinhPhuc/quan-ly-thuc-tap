@@ -52,7 +52,7 @@ Trang **Cài đặt** của Admin áp dụng cho mọi đợt và mọi máy:
 - **Tên công cụ**, mức điểm **xếp loại**, **mẫu báo cáo mặc định** và hạn gợi ý khi giao việc, khi trả bài.
 - **Cho nộp trễ:** mặc định có. Bỏ chọn thì hết ngày hạn (giờ Việt Nam) là khóa nộp. Bài trả lại để sửa chỉ khóa theo hạn nộp lại.
 - **Cảnh báo:** các ngưỡng "Cần liên hệ ngay" và "Nên nhắc".
-- **AI:** chọn mẫu Gemini, nút **Kiểm tra AI**, bật tắt tự chấm, mức điểm duyệt nhanh, yêu cầu thêm khi tách việc và khi chấm. Sinh viên không đọc được phần này.
+- **AI:** nhập khóa, chọn mẫu AI, nút **Kiểm tra AI**, bật tắt tự chấm, mức điểm duyệt nhanh, yêu cầu thêm khi tách việc và khi chấm. Sinh viên không đọc được phần này.
 
 Tiêu chí của phiếu đánh giá đặt riêng cho từng đợt ở trang Kết quả. Với Firebase, trang này cần `firestore.rules` mới; chưa triển khai thì công cụ chạy bằng thông số mặc định.
 
@@ -60,7 +60,7 @@ Tiêu chí của phiếu đánh giá đặt riêng cho từng đợt ở trang K
 
 Trang **Sao lưu** của Admin (nhóm Thiết lập):
 
-1. **Tải file sao lưu** lấy về một file `.json` gồm mọi đợt và thông số cài đặt. Mật khẩu do Firebase giữ nên không có trong file.
+1. **Tải file sao lưu** lấy về một file `.json` gồm mọi đợt và thông số cài đặt. Mật khẩu và khóa AI không có trong file.
 2. **Chọn file sao lưu** để khôi phục. Công cụ cho xem trước, chọn từng đợt, rồi tự tải về bản dữ liệu hiện tại trước khi ghi.
 3. Mục có trong file trở về bản lúc sao lưu. Mục phát sinh sau đó được giữ, trừ khi bạn chọn xóa.
 
@@ -78,21 +78,21 @@ Vai trò và mẫu lưu theo từng đợt; đợt mới lấy lại từ đợt
 
 ## AI tách việc và chấm báo cáo
 
-Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí). Khóa AI nằm ở Firebase, không có trong mã nguồn.
+Dùng [Groq](https://console.groq.com), có gói miễn phí không cần thẻ. Trình duyệt của Admin gọi thẳng Groq. Khóa AI nằm trong document `settings/key` của Firestore, chỉ Admin đọc được; không có trong mã nguồn hay file sao lưu.
 
 - **Tách việc:** Admin nhập tên, mô tả và hạn chung rồi bấm **AI tách việc**. AI đề xuất các việc, vai trò và mẫu báo cáo; công cụ chọn người và chia hạn. Admin sửa rồi mới giao.
 - **Mẫu báo cáo:** mỗi việc có các mục phải điền, điểm tối đa từng mục và hạn nộp. Sinh viên phải điền đủ mục mới nộp được.
 - **Chấm:** khi Admin mở trang, AI chấm lần lượt các bài đang chờ. Điểm AI là đề xuất, Admin duyệt từng bài hoặc duyệt một lượt. Bài dưới mức duyệt nhanh (mặc định 5 điểm) hoặc có cảnh báo phải xem riêng. Sinh viên nộp lại thì điểm AI cũ hết hiệu lực.
-- **Riêng tư:** họ tên, MSSV, email và số điện thoại trong danh sách được che trước khi gửi. Ở gói miễn phí, Google có thể dùng nội dung gửi lên để cải thiện sản phẩm.
+- **Riêng tư:** họ tên, MSSV, email và số điện thoại trong danh sách được che trước khi gửi. Phần còn lại của bài làm được gửi cho Groq. Groq mặc định không lưu nội dung; muốn chắc hơn thì bật **Zero Data Retention** ở console.groq.com/settings/data-controls.
 - AI chỉ đọc phần chữ, không mở liên kết GitHub hay Google Drive.
 
 **Bật AI (làm một lần):**
 
-1. `npx -y firebase-tools@latest ailogic:providers:enable gemini-developer-api --project studio-320185908-eb66c`
-2. Trong Google Cloud Console, tạo khóa reCAPTCHA Enterprise loại Web cho tên miền `nguyenminhphuc.github.io`.
-3. Trong Firebase Console, **Security > App Check**, đăng ký Web App với khóa đó, rồi bật bắt buộc cho **Firebase AI Logic**.
-4. Điền khóa vào `ai.siteKey` trong `js/config.js`. Khóa này công khai được.
-5. Nên bật **Authenticated-users mode** trong **AI Logic > Settings** để chỉ người đã đăng nhập mới gọi được AI.
+1. Đăng ký ở console.groq.com, mở **API Keys**, bấm **Create API Key**.
+2. Trên trang **Cài đặt**, bấm **Nhập khóa AI** rồi dán khóa. Đừng gửi khóa qua chat hay commit vào repo.
+3. Bấm **Kiểm tra AI**.
+
+Gói miễn phí giới hạn số lần gọi theo phút và theo ngày. Vượt giới hạn phút thì công cụ tự đợi rồi gọi tiếp. Bài quá dài phải tự chấm.
 
 ## Nhật ký tuần, cảnh báo và phiếu đánh giá
 
@@ -130,7 +130,7 @@ Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí).
 | `js/report.js`, `js/views-report.js` | Mẫu báo cáo, điểm AI, che thông tin cá nhân |
 | `js/settings.js`, `js/views-settings.js` | Thông số hệ thống và trang Cài đặt |
 | `js/backup.js` | Đọc file sao lưu, so với dữ liệu hiện có, trang Sao lưu |
-| `js/ai.js` | Gọi Gemini qua Firebase AI Logic |
+| `js/ai.js` | Gọi AI của Groq bằng khóa Admin nhập |
 | `js/store-local.js`, `js/store-firebase.js` | Hai nơi lưu, cùng một bộ hàm |
 | `js/views-admin.js`, `js/views-student.js`, `js/charts.js`, `js/ui.js` | Giao diện |
 | `css/style.css`, `js/motion.js` | Màu, chữ và chuyển động (thông số lấy theo Animate UI, viết lại bằng CSS/JS thuần) |

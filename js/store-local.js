@@ -316,12 +316,17 @@
     },
     async saveSettings(input) {
       need('admin');
-      write('settings', Object.entries(check.settings(input)).map(([id, row]) => ({ id, ...row })));
+      write('settings', [...read('settings').filter((r) => r.id === 'key'), ...Object.entries(check.settings(input)).map(([id, row]) => ({ id, ...row }))]);
+    },
+    /** Khóa AI để dòng riêng: chỉ Admin nhận, không vào file sao lưu. Trống là xóa khóa. */
+    async saveAiKey(value) {
+      need('admin');
+      write('settings', [...read('settings').filter((r) => r.id !== 'key'), ...(value ? [{ id: 'key', value: check.aiKey(value) }] : [])]);
     },
 
     async exportAll() {
       need('admin');
-      return JSON.stringify({ app: 'quan-ly-thuc-tap', version: 1, savedAt: now(), ...Object.fromEntries(TABLES.map((t) => [t, read(t)])) });
+      return JSON.stringify({ app: 'quan-ly-thuc-tap', version: 1, savedAt: now(), ...Object.fromEntries(TABLES.map((t) => [t, t === 'settings' ? read(t).filter((r) => r.id !== 'key') : read(t)])) });
     },
     /** ops: danh sách từ TT.restorePlan. */
     async writeRows(ops) {

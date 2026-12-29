@@ -88,7 +88,7 @@
     return html`
       <header class="page-head"><div><h1>Sao lưu và khôi phục</h1><p>Giữ một bản dữ liệu trên máy của bạn để lấy lại khi lỡ xóa hoặc sửa nhầm.</p></div></header>
       <section class="set"><div><h2>Sao lưu</h2><p class="muted">Nên làm trước khi xóa đợt và vào cuối mỗi tuần.</p></div>
-        <div class="stack"><p>File gồm mọi đợt: sinh viên, việc, bài nộp, điểm, nhật ký, hỏi đáp, lịch gặp và thông số cài đặt.${store.kind === 'firebase' ? ' Mật khẩu đăng nhập do Firebase giữ, không có trong file.' : ''}</p>
+        <div class="stack"><p>File gồm mọi đợt: sinh viên, việc, bài nộp, điểm, nhật ký, hỏi đáp, lịch gặp và thông số cài đặt.${store.kind === 'firebase' ? ' Mật khẩu đăng nhập và khóa AI không có trong file.' : ''}</p>
         <p class="actions"><button class="primary" data-act="backup">Tải file sao lưu</button></p>
         <p class="muted">${last ? `Lần gần nhất trên máy này: ${when(last)}.` : 'Chưa sao lưu lần nào trên máy này.'}</p>
         <p class="warn">File có thông tin cá nhân của sinh viên. Đừng đưa lên GitHub hay gửi cho người khác.</p></div></section>

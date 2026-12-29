@@ -69,7 +69,13 @@
         const a = list[list.length - state.grading];
         tried.add(key(a));
         if (route() === 'theo-doi') draw();
-        await store.saveAiGrade(a.id, await TT.ai.grade(a, taskOf.get(a.taskId), data));
+        let grade;
+        try { grade = await TT.ai.grade(a, taskOf.get(a.taskId), data); } catch (e) {
+          if (!e.onlyThis) throw e; // lỗi chung như hết lượt, sai khóa thì dừng; bài quá dài thì chỉ bỏ qua bài đó
+          error = e;
+          continue;
+        }
+        await store.saveAiGrade(a.id, grade);
       }
     } catch (e) { error = e; list.forEach((a) => tried.add(key(a))); }
     state.grading = 0;
@@ -551,6 +557,17 @@
     },
     'settings-reset'() {
       confirmBox('Khôi phục mặc định', 'Mọi thông số ở trang này trở về giá trị ban đầu, gồm cả mẫu báo cáo và yêu cầu cho AI. Việc đã giao và điểm đã chấm giữ nguyên.', 'Khôi phục', async () => { await store.saveSettings(TT.DEFAULTS); await refresh(); toast('Đã khôi phục mặc định'); });
+    },
+    'ai-key'() {
+      dialog({
+        title: 'Khóa AI của Groq', submit: 'Lưu khóa', body: TT.settingsViews.keyForm(),
+        async onSubmit(f) {
+          if (f.has('remove')) await store.saveAiKey('');
+          else await store.saveAiKey(TT.check.aiKey(f.get('key')));
+          await refresh();
+          toast(f.has('remove') ? 'Đã xóa khóa, AI đang tắt' : 'Đã lưu khóa. Bấm "Kiểm tra AI" để thử');
+        },
+      });
     },
     async 'ai-test'(el) {
       const out = root.querySelector('[data-ai-result]');
