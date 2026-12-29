@@ -455,6 +455,23 @@
       root.querySelector(`[data-act=role-toggle][data-id="${CSS.escape(s.id)}"][data-role="${CSS.escape(el.dataset.role)}"]`)?.focus();
     },
     menu() { toggleMenu(); },
+    'student-new'() {
+      const { batchId } = state;
+      let done;
+      const box = dialog({
+        title: 'Thêm sinh viên', submit: 'Thêm vào đợt', body: TT.admin.studentForm(state.data, store.loginBy === 'email'),
+        async onSubmit(f) {
+          // Đọc lại danh sách ngay trước khi thêm, để không ghi đè bạn vừa được thêm từ máy khác
+          const { students } = await store.loadBatch(batchId);
+          const student = TT.oneStudent({ ...Object.fromEntries(f), roles: f.getAll('roles') }, students);
+          done = await store.importRoster({ batchId }, [student]);
+          state.q = '';
+          await refresh();
+          toast(`Đã thêm ${fullName(student)}`);
+        },
+      });
+      box.addEventListener('close', () => { if (done?.accounts.length) showImportResult({ ...done, missing: [] }); });
+    },
     'role-new'() { roleDialog(); },
     'role-edit'(el) { roleDialog(el.dataset.id); },
     async 'template-add'(el) {
