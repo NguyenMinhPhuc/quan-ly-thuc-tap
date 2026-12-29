@@ -211,7 +211,13 @@
   }
 
   TT.admin = {
-    nav: [['theo-doi', 'Theo dõi'], ['canh-bao', 'Cảnh báo'], ['nhat-ky', 'Nhật ký tuần'], ['sinh-vien', 'Sinh viên'], ['vai-tro', 'Vai trò'], ['cong-viec', 'Công việc'], ['lich-gap', 'Lịch gặp'], ['ket-qua', 'Kết quả'], ['thong-ke', 'Thống kê'], ['dot', 'Đợt thực tập'], ['cai-dat', 'Cài đặt']],
+    // Mục cùng nhóm phải đứng liền nhau
+    nav: [
+      ['theo-doi', 'Theo dõi', 'Hằng ngày'], ['canh-bao', 'Cảnh báo', 'Hằng ngày'], ['nhat-ky', 'Nhật ký tuần', 'Hằng ngày'], ['lich-gap', 'Lịch gặp', 'Hằng ngày'],
+      ['cong-viec', 'Công việc', 'Giao việc'], ['vai-tro', 'Vai trò', 'Giao việc'],
+      ['ket-qua', 'Kết quả', 'Tổng kết'], ['thong-ke', 'Thống kê', 'Tổng kết'],
+      ['sinh-vien', 'Sinh viên', 'Thiết lập'], ['dot', 'Đợt thực tập', 'Thiết lập'], ['cai-dat', 'Cài đặt', 'Thiết lập'],
+    ],
     views: { 'theo-doi': tracking, 'canh-bao': follow.alertsPage, 'nhat-ky': follow.weeksPage, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'lich-gap': (data) => TT.connectViews.meetingsPage(data), 'ket-qua': follow.results, 'thong-ke': statistics },
     batches, studentDetail, taskForm, reviewForm, importForm, logList,
   };

@@ -78,6 +78,16 @@
     if (error) toast(error.message, true);
   }
 
+  /** Menu trái, chia nhóm theo phần tử thứ ba của nav. Menu sinh viên ngắn nên không chia. */
+  function menu(r) {
+    const links = (list) => list.map(([k, label]) => html`<a href="#/${k}" ${k === r ? html`aria-current="page"` : ''}><span>${label}</span>${k === r ? html`<i></i>` : ''}</a>`);
+    const { nav } = area();
+    return [...new Set(nav.map((n) => n[2]))].map((group) => {
+      const list = links(nav.filter((n) => n[2] === group));
+      return group ? html`<div role="group" aria-label="${group}"><p aria-hidden="true">${group}</p>${list}</div>` : list;
+    });
+  }
+
   function draw() {
     const r = route();
     let view;
@@ -92,7 +102,7 @@
       <aside><p class="brand">${toolName()}</p>
         ${state.data ? html`<button class="bell" data-act="news" aria-label="Thông báo${fresh ? `, ${fresh} mới` : ''}"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8.5a5 5 0 0 1 10 0c0 4 1.5 5 1.5 5h-13S5 12.5 5 8.5zM8.3 16.5a2 2 0 0 0 3.4 0"/></svg><span>Thông báo</span>${fresh ? html`<b data-key="news" data-val="${fresh}"><i>${fresh > 99 ? '99+' : fresh}</i></b>` : ''}</button>` : ''}
         ${state.batches.length ? html`<label class="batch">Đợt<select data-batch-select>${state.batches.map((b) => html`<option value="${b.id}" ${b.id === state.batchId ? html`selected` : ''}>${b.name}</option>`)}</select></label>` : ''}
-        <nav>${area().nav.map(([k, label]) => html`<a href="#/${k}" ${k === r ? html`aria-current="page"` : ''}><span>${label}</span>${k === r ? html`<i></i>` : ''}</a>`)}</nav>
+        <nav>${menu(r)}</nav>
         <button class="who-open" popovertarget="who"><span><strong>${state.user.name}</strong><small>${isAdmin() ? 'Admin' : 'Sinh viên'}</small></span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
         <div class="who" id="who" popover><button data-act="password">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div></aside>
       <main id="main" tabindex="-1">${store.kind === 'local' ? html`<p class="notice">Chế độ dùng thử: dữ liệu chỉ nằm trong trình duyệt này, máy khác không thấy.</p>` : ''}${view}</main>`);

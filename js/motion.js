@@ -48,7 +48,7 @@
   function showCurrent(root, smooth) {
     const nav = root.querySelector('nav');
     const link = nav?.querySelector('[aria-current]');
-    if (link) nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2, behavior: smooth && !calm.matches ? 'smooth' : 'instant' });
+    if (link) nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2, top: link.offsetTop - nav.offsetTop - (nav.clientHeight - link.offsetHeight) / 2, behavior: smooth && !calm.matches ? 'smooth' : 'instant' });
   }
 
   /* ---------- Số đếm và biểu đồ ---------- */
@@ -83,7 +83,7 @@
       mark: markRect(root),
       sheet: root.querySelector('.sheet')?.scrollLeft,
       sheetTop: root.querySelector('.sheet')?.scrollTop,
-      nav: nav?.scrollLeft,
+      nav: nav && [nav.scrollLeft, nav.scrollTop],
       open: new Set(all(root, 'details[data-open-key][open]').map((el) => el.dataset.openKey)),
       flips: new Map(all(root, '[data-flip]').map((el) => [el.dataset.flip, el.getBoundingClientRect().top])),
       values: new Map(all(root, '[data-key]').map((el) => [el.dataset.key, el.dataset.val])),
@@ -93,7 +93,7 @@
   function play(root, was) {
     capture.view = was.next;
     const nav = root.querySelector('nav');
-    if (nav && was.nav !== undefined) nav.scrollLeft = was.nav;
+    if (nav && was.nav) [nav.scrollLeft, nav.scrollTop] = was.nav;
     showCurrent(root, false);
     slideMark(root, was.mark);
     if (!was.same) {
