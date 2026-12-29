@@ -144,14 +144,14 @@
         <nav id="nav">${menu(r)}</nav>
         <button class="who-open" popovertarget="who"><span><strong>${state.user.name}</strong><small>${isAdmin() ? 'Admin' : 'Sinh viên'}</small></span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
         <div class="who" id="who" popover><button data-act="password">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div></aside>
-      <main id="main" tabindex="-1">${store.kind === 'local' ? html`<p class="notice">Chế độ dùng thử: dữ liệu chỉ nằm trong trình duyệt này, máy khác không thấy.</p>` : ''}${view}</main>`);
+      <main id="main" tabindex="-1">${store.kind === 'local' ? html`<p class="notice">Chế độ dùng thử: dữ liệu chỉ nằm trong trình duyệt này, máy khác không thấy.</p>` : ''}${view}</main>${TT.footer()}`);
     labelMenu();
     TT.settingsViews.wire(root);
     TT.motion.play(root, was);
   }
 
   /* ---------- Đăng nhập ---------- */
-  const gate = (title, body) => put(html`<div class="gate"><div class="gate-card"><p class="brand">${toolName()}</p><h1>${title}</h1>${body}</div></div>`);
+  const gate = (title, body) => put(html`<div class="gate"><div class="gate-card"><p class="brand">${toolName()}</p><h1>${title}</h1>${body}</div>${TT.footer()}</div>`);
 
   async function start() {
     state.user = await store.me();

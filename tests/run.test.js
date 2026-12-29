@@ -336,3 +336,11 @@ test('index.html mang dấu mới nhất của css và js (chạy "node tests/st
   const { stamp, page } = require('./stamp.js');
   assert.equal(page(), stamp(page()));
 });
+
+test('tăng phiên bản: số được tăng thêm 1, các số sau về 0', () => {
+  const { bump } = require('./stamp.js');
+  assert.equal(bump('1.1.0', 'sua'), '1.1.1');
+  assert.equal(bump('1.1.9', 'chuc-nang'), '1.2.0');
+  assert.equal(bump('1.2.3', 'cong-nghe'), '2.0.0');
+  assert.throws(() => bump('1.1.0', 'khac'), /Chọn một trong/);
+});
