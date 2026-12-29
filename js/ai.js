@@ -13,13 +13,15 @@
     const from = (name) => import(`../vendor/firebase/firebase-${name}.js`);
     const [core, authLib, checkLib, aiLib] = await Promise.all(['app', 'auth', 'app-check', 'ai'].map(from));
     const instance = core.initializeApp(app);
-    if (ai.siteKey) checkLib.initializeAppCheck(instance, { provider: new checkLib.ReCaptchaEnterpriseProvider(ai.siteKey), isTokenAutoRefreshEnabled: true });
+    const appCheck = ai.siteKey && checkLib.initializeAppCheck(instance, { provider: new checkLib.ReCaptchaEnterpriseProvider(ai.siteKey), isTokenAutoRefreshEnabled: true });
     const auth = authLib.getAuth(instance); // dùng chung phiên đăng nhập với store-firebase.js
     if (emulators) authLib.connectAuthEmulator(auth, `http://${emulators.auth}`, { disableWarnings: true });
     await auth.authStateReady();
-    return { lib: aiLib, service: aiLib.getAI(instance, { backend: new aiLib.GoogleAIBackend(), useLimitedUseAppCheckTokens: true }) };
+    const attest = async () => { if (appCheck) await checkLib.getLimitedUseToken(appCheck); };
+    return { attest, lib: aiLib, service: aiLib.getAI(instance, { backend: new aiLib.GoogleAIBackend(), useLimitedUseAppCheckTokens: true }) };
   }
 
+  const NO_ATTEST = 'App Check không xác nhận được trang này nên Firebase từ chối gọi AI. Thường do khóa reCAPTCHA không thuộc project Firebase đang dùng.';
   async function ask(rules, schema, input, name = TT.settings.ai.model) {
     if (!ready) check.fail('AI chưa được bật.');
     opening ||= open();
@@ -35,7 +37,8 @@
       console.error(e);
       const status = e.customErrorData?.status;
       if (status === 429) check.fail('Đã hết lượt AI lúc này. Hãy đợi vài phút, hoặc sang ngày mai, rồi thử lại.');
-      if (status === 401 || status === 403) check.fail('Firebase từ chối gọi AI. Kiểm tra AI Logic và App Check trong Firebase Console.');
+      if (status === 401) check.fail(NO_ATTEST);
+      if (status === 403) check.fail('Firebase từ chối gọi AI. Kiểm tra AI Logic trong Firebase Console.');
       if (status === 404) check.fail('Google không còn mẫu AI này. Hãy chọn mẫu khác ở trang Cài đặt.');
       check.fail('Không gọi được AI. Kiểm tra mạng rồi thử lại.');
     }
@@ -75,6 +78,14 @@
     /** Gọi thử một câu ngắn để biết AI có trả lời không. Trả về số giây đã chờ. */
     async test(name) {
       const from = Date.now();
+      if (ready) {
+        opening ||= open();
+        const { attest } = await opening;
+        try { await attest(); } catch (e) { // tách lỗi khóa reCAPTCHA khỏi lỗi của Gemini, kèm mã để tra
+          console.error(e);
+          check.fail(`${NO_ATTEST} Mã lỗi: ${[e.code, e.customData?.httpStatus].filter(Boolean).join(' ') || e.message}`);
+        }
+      }
       await ask('Trả lời đúng một đối tượng JSON với "ok" là true.', (S) => S.object({ properties: { ok: S.boolean() } }), { test: true }, name);
       return (Date.now() - from) / 1000;
     },

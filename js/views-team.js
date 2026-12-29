@@ -5,6 +5,24 @@
 
   const roleOptions = (roles, value) => html`<option value="">Chọn vai trò</option>${[...roles, { id: TT.ALL, name: 'Cả nhóm' }].map((r) => html`<option value="${r.id}" ${r.id === value ? html`selected` : ''}>${r.name}</option>`)}`;
 
+  /* ---------- Mẫu tách việc: ba cách xem, nhớ trên máy này ---------- */
+  const VIEWS = { card: 'Thẻ', list: 'Danh sách', table: 'Bảng' };
+  const VIEW_KEY = 'qltt.templates';
+  const viewNow = () => { const v = localStorage.getItem(VIEW_KEY); return v in VIEWS ? v : 'card'; };
+  const setView = (v) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* bộ nhớ đầy: lần sau về dạng thẻ */ } };
+  const viewSwitch = () => html`<div class="seg" role="radiogroup" aria-label="Cách xem mẫu">${Object.entries(VIEWS).map(([id, label]) => html`<label><input type="radio" name="templateView" value="${id}" data-template-view ${id === viewNow() ? html`checked` : ''}><span>${label}</span></label>`)}</div>`;
+
+  function templatesView(templates, name) {
+    const who = (s) => `${name.get(s.role) || 'Chưa chọn vai trò'}${s.who === 'all' ? ' (tất cả)' : ''}`;
+    const title = (t) => html`<button class="link" data-act="template-edit" data-id="${t.id}">${t.name}</button>`;
+    const size = (t) => `${t.steps.length} việc, ${new Set(t.steps.map((s) => s.phase)).size} giai đoạn`;
+    const steps = (t) => html`<ol class="lines">${t.steps.map((s) => html`<li><span>${s.title}</span><span>${who(s)}</span></li>`)}</ol>`;
+    if (viewNow() === 'table') return html`<div class="table-wrap"><table class="tpl-table"><thead><tr><th>Mẫu</th><th class="num">Giai đoạn</th><th>Việc</th><th>Vai trò</th><th class="num">Hệ số</th></tr></thead>
+      ${templates.map((t) => html`<tbody>${t.steps.map((s, i) => html`<tr>${i ? '' : html`<th scope="rowgroup" rowspan="${t.steps.length}">${title(t)}<small>${size(t)}</small></th>`}<td class="num">${s.phase}</td><td class="wrap">${s.title}</td><td>${who(s)}</td><td class="num">${TT.fmtNum(s.weight)}</td></tr>`)}</tbody>`)}</table></div>`;
+    if (viewNow() === 'list') return html`<ul class="tpl-list">${templates.map((t) => html`<li><div>${title(t)}<small>${size(t)}. ${[...new Set(t.steps.map((s) => name.get(s.role)).filter(Boolean))].join(', ')}</small></div><details data-open-key="tpl ${t.id}"><summary>Các việc</summary>${steps(t)}</details></li>`)}</ul>`;
+    return html`<div class="tpls">${templates.map((t) => html`<article class="tpl"><header><h3>${title(t)}</h3><small>${size(t)}</small></header>${steps(t)}</article>`)}</div>`;
+  }
+
   function page(data) {
     const { roles, templates } = team(data.batch);
     const name = TT.roleLabels(data.batch);
@@ -16,9 +34,9 @@
         const on = (s.roles || []).includes(r.id);
         return html`<td><button class="cell ${on ? 'role-on' : ''}" data-act="role-toggle" data-id="${s.id}" data-role="${r.id}" data-key="${s.id} ${r.id}" data-val="${on}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${fullName(s)}, ${r.name}"><span>${on ? '✓' : ''}</span></button></td>`;
       })}</tr>`)}</tbody></table></div>
-      <section class="block"><div class="page-head"><div><h2>Mẫu tách việc</h2><p>Mỗi mẫu là danh sách các bước và vai trò phụ trách.</p></div><button data-act="template-new">Thêm mẫu</button></div>
+      <section class="block"><div class="page-head"><div><h2>Mẫu tách việc</h2><p>Mỗi mẫu là danh sách các bước và vai trò phụ trách.</p></div><div class="actions head">${templates.length ? viewSwitch() : ''}<button data-act="template-new">Thêm mẫu</button></div></div>
       ${extra.map((l) => html`<p class="actions"><button data-act="template-add" data-id="${l.template.id}">Thêm mẫu "${l.template.name}"</button><span class="muted">Có sẵn ${l.template.steps.length} việc, kèm vai trò: ${l.roles.map((r) => r.name).join(', ')}.</span></p>`)}
-      <div class="two">${templates.map((t) => html`<div class="tpl"><h3><button class="link" data-act="template-edit" data-id="${t.id}">${t.name}</button></h3><ol class="lines">${t.steps.map((s) => html`<li><span>${s.title}</span><span>${name.get(s.role) || 'Chưa chọn vai trò'}${s.who === 'all' ? ' (tất cả)' : ''}</span></li>`)}</ol></div>`)}</div></section>`;
+      ${templates.length ? templatesView(templates, name) : html`<p class="muted">Chưa có mẫu nào.</p>`}</section>`;
   }
 
   /* ---------- Hộp thoại tách việc ---------- */
@@ -155,5 +173,5 @@
     })),
   });
 
-  TT.teamViews = { page, splitForm, wireSplit, readSplit, templateForm, wireTemplate, readTemplate };
+  TT.teamViews = { page, setView, splitForm, wireSplit, readSplit, templateForm, wireTemplate, readTemplate };
 })(window.TT);

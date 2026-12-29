@@ -574,6 +574,7 @@
   });
   document.addEventListener('change', (e) => {
     if (e.target.matches('[data-batch-select]')) { state.batchId = e.target.value; state.q = ''; state.job = ''; state.week = ''; guard(refresh); }
+    if (e.target.matches('[data-template-view]')) { TT.teamViews.setView(e.target.value); draw(); root.querySelector('[data-template-view]:checked')?.focus(); }
     if (e.target.matches('[data-week]')) { state.week = e.target.value; draw(); }
     if (e.target.matches('[data-job]')) { state.job = e.target.value; draw(); }
     if (e.target.matches('[data-file]') && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; guard(() => importFile(f)); }
