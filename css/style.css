@@ -390,7 +390,18 @@ summary { width: fit-content; cursor: pointer; color: var(--violet); font-weight
 .actions.center { justify-content: center; }
 .toolbar select { width: auto; max-width: 260px; margin: 0; }
 .cell.role-on { background: var(--violet); color: #fff; }
-.tpl h3 { margin-top: 0; }
+.tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 20px; align-items: start; }
+.tpl { background: var(--paper); border: 1px solid var(--violet); border-radius: 8px; overflow: hidden; }
+.tpl header { padding: 12px 18px; background: var(--violet-wash); border-bottom: 1px solid var(--violet); }
+.tpl h3 { margin: 0; font-size: 16px; }
+.tpl .lines { padding: 6px 18px 10px; }
+.tpl .lines li:last-child, .tpl-list .lines li:last-child { border-bottom: 0; }
+.tpl-list { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+.tpl-list > li { padding: 12px 18px; }
+.tpl-list > li + li { border-top: 1px solid var(--line); }
+.tpl-list details { margin-top: 4px; font-size: 14px; }
+.tpl-table tbody + tbody { border-top: 2px solid var(--violet); }
+.tpl-table tbody th { vertical-align: top; white-space: normal; width: 260px; background: var(--violet-wash); }
 .grid3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 16px; }
 .steps-edit { margin-bottom: 14px; }
 .step { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.4fr) auto 76px auto; gap: 8px 10px; align-items: end; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -527,11 +538,11 @@ form .hint { margin-bottom: 12px; }
 /* Khối nội dung nổi lên khi rê chuột. Khối có viền thì nhấc lên; mục không viền thì hiện nền giấy tràn ra ngoài lề,
    để chữ bên trong không xê dịch. Mục đã chứa khối có viền thì chỉ các khối đó nổi. */
 @media (hover: hover) and (pointer: fine) {
-  main :is(.works > li, .meets > li, .table-wrap, .sheet, .marks, .empty, .drop, form.block) { transition: translate .22s var(--ease-soft), box-shadow .22s var(--ease-soft), background-color .2s ease; }
-  main :is(.works > li, .meets > li, .table-wrap, .sheet, .marks, .empty, .drop, form.block):hover { translate: 0 -3px; box-shadow: 0 10px 24px rgb(56 32 106 / .16); }
+  main :is(.works > li, .meets > li, .tpl, .tpl-list > li, .table-wrap, .sheet, .marks, .empty, .drop, form.block) { transition: translate .22s var(--ease-soft), box-shadow .22s var(--ease-soft), background-color .2s ease; }
+  main :is(.works > li, .meets > li, .tpl, .tpl-list > li, .table-wrap, .sheet, .marks, .empty, .drop, form.block):hover { translate: 0 -3px; box-shadow: 0 10px 24px rgb(56 32 106 / .16); }
   main :is(.works, .meets) > li .marks:hover { translate: none; box-shadow: none; }
-  main :is(.block:not(form), .set, .tpl, .figures, .alerts > li) { border-radius: 1px; transition: background-color .22s var(--ease-soft), box-shadow .22s var(--ease-soft); }
-  main :is(.block:not(form):not(:has(.table-wrap, .sheet, .meets, .works, .alerts, .marks, .drop, .tpl, .empty)), .set, .tpl, .figures, .alerts > li):hover { background-color: var(--paper); box-shadow: 0 0 0 12px var(--paper), 0 10px 26px 12px rgb(56 32 106 / .16); }
+  main :is(.block:not(form), .set, .figures, .alerts > li) { border-radius: 1px; transition: background-color .22s var(--ease-soft), box-shadow .22s var(--ease-soft); }
+  main :is(.block:not(form):not(:has(.table-wrap, .sheet, .meets, .works, .alerts, .marks, .drop, .tpl, .tpl-list, .empty)), .set, .figures, .alerts > li):hover { background-color: var(--paper); box-shadow: 0 0 0 12px var(--paper), 0 10px 26px 12px rgb(56 32 106 / .16); }
 }
 @media (prefers-reduced-motion: reduce) {
   main * { translate: none !important; }
