@@ -9,7 +9,7 @@
     <input data-rep="points" type="number" min="0.5" step="0.5" value="${s.points}" aria-label="Điểm tối đa">
     <button type="button" class="link quiet" data-rep-remove aria-label="Bỏ mục này">Bỏ</button></li>`;
   const editor = (sections, open) => html`<details class="rep" ${open ? html`open` : ''}><summary>Mẫu báo cáo (<span data-rep-count>${sections.length}</span> mục)</summary>
-    <ol data-rep-rows>${sections.map(row)}</ol><button type="button" class="link" data-rep-add>Thêm mục</button></details>`;
+    <ol data-rep-rows>${sections.map(row)}</ol><button type="button" class="link" data-rep-add>Thêm mục</button>${TT.suggest.bar('report', '', 'AI gợi ý mẫu')}</details>`;
   function wire(el) {
     el.addEventListener('click', (e) => {
       const box = e.target.closest('.rep');
@@ -20,6 +20,11 @@
       else return;
       box.querySelector('[data-rep-count]').textContent = rows.children.length;
     });
+  }
+  /** Thay cả mẫu, dùng cho gợi ý của AI. */
+  function setRows(box, sections) {
+    box.querySelector('[data-rep-rows]').innerHTML = sections.map((s) => String(row(s))).join('');
+    box.querySelector('[data-rep-count]').textContent = sections.length;
   }
   const read = (el) => [...el.querySelectorAll('[data-rep-rows] > li')].map((li) => Object.fromEntries(['name', 'hint', 'points'].map((k) => [k, li.querySelector(`[data-rep=${k}]`).value])));
 
@@ -48,5 +53,5 @@
     <ul class="lines">${g.items.map((x) => html`<li><span>${x.name}${x.comment ? html`<small>${x.comment}</small>` : ''}</span><span>${fmtNum(x.points, 2)}/${fmtNum(x.max)}</span></li>`)}</ul>
     <p class="muted">AI chỉ đọc phần chữ trong báo cáo, không mở liên kết. Điểm chỉ có hiệu lực khi bạn lưu đánh giá.</p></section>`;
 
-  TT.reportViews = { editor, wire, read, fields, readFields, show, grade };
+  TT.reportViews = { editor, wire, read, setRows, fields, readFields, show, grade };
 })(window.TT);

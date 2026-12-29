@@ -39,7 +39,7 @@
       { translate: `${from.left - to.left}px ${from.top - to.top}px`, width: `${from.width}px`, height: `${from.height}px` },
       { translate: '0 0', width: `${to.width}px`, height: `${to.height}px` },
     ], 'selection');
-    run(link, [{ color: '#e6def6' }, {}], { duration: 200, easing: 'ease' });
+    run(link, [{ color: getComputedStyle(document.documentElement).getPropertyValue('--on-violet').trim() }, {}], { duration: 200, easing: 'ease' });
   }
   /** Chuyển nhãn ngay khi bấm, không đợi tải dữ liệu xong. */
   function select(root, route) {

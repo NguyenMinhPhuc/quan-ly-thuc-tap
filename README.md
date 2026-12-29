@@ -50,6 +50,7 @@ Tải lại file vào đợt đã có sẽ cập nhật thông tin và thêm b�
 Trang **Cài đặt** của Admin áp dụng cho mọi đợt và mọi máy:
 
 - **Tên công cụ**, mức điểm **xếp loại**, **mẫu báo cáo mặc định** và hạn gợi ý khi giao việc, khi trả bài.
+- **Màu chủ đạo:** chọn màu có sẵn hoặc màu khác, bấm để xem thử rồi lưu. Màu quá nhạt bị từ chối vì chữ trắng sẽ khó đọc. Màn hình đăng nhập dùng màu đã nhớ từ lần đăng nhập trước trên máy đó.
 - **Cho nộp trễ:** mặc định có. Bỏ chọn thì hết ngày hạn (giờ Việt Nam) là khóa nộp. Bài trả lại để sửa chỉ khóa theo hạn nộp lại.
 - **Cảnh báo:** các ngưỡng "Cần liên hệ ngay" và "Nên nhắc".
 - **AI:** nhập khóa, chọn mẫu AI, nút **Kiểm tra AI**, bật tắt tự chấm, mức điểm duyệt nhanh, yêu cầu thêm khi tách việc và khi chấm. Sinh viên không đọc được phần này.
@@ -76,13 +77,14 @@ Mẫu **Nghiên cứu và viết báo** nằm trong thư viện: bấm **Thêm m
 
 Vai trò và mẫu lưu theo từng đợt; đợt mới lấy lại từ đợt gần nhất.
 
-## AI tách việc và chấm báo cáo
+## AI tách việc, gợi ý nội dung và chấm báo cáo
 
 Dùng [Groq](https://console.groq.com), có gói miễn phí không cần thẻ. Trình duyệt của Admin gọi thẳng Groq. Khóa AI nằm trong document `settings/key` của Firestore, chỉ Admin đọc được; không có trong mã nguồn hay file sao lưu.
 
 - **Tách việc:** Admin nhập tên, mô tả và hạn chung rồi bấm **AI tách việc**. AI đề xuất các việc, vai trò và mẫu báo cáo; công cụ chọn người và chia hạn. Admin sửa rồi mới giao.
 - **Mẫu báo cáo:** mỗi việc có các mục phải điền, điểm tối đa từng mục và hạn nộp. Sinh viên phải điền đủ mục mới nộp được.
 - **Chấm:** khi Admin mở trang, AI chấm lần lượt các bài đang chờ. Điểm AI là đề xuất, Admin duyệt từng bài hoặc duyệt một lượt. Bài dưới mức duyệt nhanh (mặc định 5 điểm) hoặc có cảnh báo phải xem riêng. Sinh viên nộp lại thì điểm AI cũ hết hiệu lực.
+- **Gợi ý nội dung:** nút **AI gợi ý** nằm dưới các ô mô tả việc, lời phê, nhận xét chung, trả lời hỏi đáp, chuẩn bị buổi gặp, mẫu báo cáo và yêu cầu thêm cho AI. AI dựa vào những gì đã điền trong biểu mẫu. Gợi ý điền vào ô để sửa tiếp, chưa lưu, và hoàn tác được. Chỉ Admin có nút này.
 - **Riêng tư:** họ tên, MSSV, email và số điện thoại trong danh sách được che trước khi gửi. Phần còn lại của bài làm được gửi cho Groq. Groq mặc định không lưu nội dung; muốn chắc hơn thì bật **Zero Data Retention** ở console.groq.com/settings/data-controls.
 - AI chỉ đọc phần chữ, không mở liên kết GitHub hay Google Drive.
 
@@ -131,6 +133,7 @@ Gói miễn phí giới hạn số lần gọi theo phút và theo ngày. Vượ
 | `js/settings.js`, `js/views-settings.js` | Thông số hệ thống và trang Cài đặt |
 | `js/backup.js` | Đọc file sao lưu, so với dữ liệu hiện có, trang Sao lưu |
 | `js/ai.js` | Gọi AI của Groq bằng khóa Admin nhập |
+| `js/suggest.js` | Nút AI gợi ý và ngữ cảnh gửi kèm cho từng ô |
 | `js/store-local.js`, `js/store-firebase.js` | Hai nơi lưu, cùng một bộ hàm |
 | `js/views-admin.js`, `js/views-student.js`, `js/charts.js`, `js/ui.js` | Giao diện |
 | `css/style.css`, `js/motion.js` | Màu, chữ và chuyển động (thông số lấy theo Animate UI, viết lại bằng CSS/JS thuần) |
