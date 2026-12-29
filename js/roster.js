@@ -39,6 +39,34 @@
     return /^[1-9]\d{8}$/.test(d) ? '0' + d : d; // Excel hay làm mất số 0 đầu
   };
 
+  const MSSV = /^[A-Z0-9._-]{3,30}$/;
+  const fixMssv = (s) => clean(s).replace(/\s/g, '').toUpperCase();
+  /** Tên là chữ cuối, phần trước là họ và tên đệm. */
+  function splitName(full) {
+    const parts = clean(full).split(' ');
+    const firstName = parts.pop();
+    return { lastName: parts.join(' '), firstName };
+  }
+
+  /** Một sinh viên nhập tay, cùng dạng với một dòng trong file. students là các bạn đã có trong đợt. */
+  function oneStudent(input, students) {
+    const { fail } = TT.check;
+    const name = splitName(input.fullName);
+    if (!name.lastName) fail('Hãy nhập đủ họ và tên.');
+    const mssv = fixMssv(input.mssv);
+    if (!MSSV.test(mssv)) fail('MSSV cần từ 3 đến 30 ký tự, chỉ gồm chữ không dấu, số và dấu . _ -');
+    const same = students.find((s) => s.mssv === mssv);
+    if (same) fail(`MSSV ${mssv} đã có trong đợt: ${TT.fullName(same)}.`);
+    const email = clean(input.email).toLowerCase();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Email chưa đúng dạng.');
+    const owner = email && students.find((s) => s.email === email);
+    if (owner) fail(`Email này đang dùng cho ${TT.fullName(owner)}.`);
+    return {
+      mssv, ...name, email, phone: fixPhone(input.phone), extra: {}, roles: input.roles || [],
+      ...Object.fromEntries(['class', 'cohort', 'unitType', 'company', 'contact'].map((k) => [k, clean(input[k])])),
+    };
+  }
+
   /** "Tháng 01.2027", "01/2027", "tháng 1-2027" → "2027-01-01" */
   function guessStart(name) {
     const m = /(\d{1,2})\s*[./\- ]\s*(20\d\d)/.exec(name || '');
@@ -68,16 +96,14 @@
       let lastName = get('lastName');
       let firstName = get('firstName');
       if (!firstName && get('fullName')) {
-        const parts = get('fullName').split(' ');
-        firstName = parts.pop();
-        lastName = parts.join(' ');
+        ({ lastName, firstName } = splitName(get('fullName')));
       }
-      const mssv = get('mssv').replace(/\s/g, '').toUpperCase();
+      const mssv = fixMssv(get('mssv'));
       if (!mssv) {
         if (firstName) warnings.push(`Dòng ${line}: ${clean(lastName + ' ' + firstName)} thiếu MSSV nên bị bỏ qua.`);
         return;
       }
-      if (!/^[A-Z0-9._-]{3,30}$/.test(mssv) || !firstName) {
+      if (!MSSV.test(mssv) || !firstName) {
         warnings.push(`Dòng ${line}: "${mssv}" không phải một sinh viên hợp lệ nên bị bỏ qua.`);
         return;
       }
@@ -103,5 +129,5 @@
     return { students: [...students.values()], batchName, start: guessStart(batchName), warnings };
   }
 
-  Object.assign(TT, { parseRoster, guessStart });
+  Object.assign(TT, { parseRoster, oneStudent, guessStart });
 })(window.TT);

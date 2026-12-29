@@ -64,12 +64,29 @@
     const rows = data.students.filter((s) => matches(s, state.q));
     return html`
       <header class="page-head"><div><h1>Sinh viên</h1><p>${data.students.length} bạn trong ${data.batch.name}</p></div>
-        <button data-act="import" data-batch="${data.batch.id}">Cập nhật danh sách từ file</button></header>
+        <div class="actions head"><button data-act="import" data-batch="${data.batch.id}">Cập nhật danh sách từ file</button><button class="primary" data-act="student-new">Thêm sinh viên</button></div></header>
       <div class="toolbar">${search(state)}</div>
       <div class="table-wrap"><table><thead><tr><th>Họ và tên</th><th>MSSV</th><th>Lớp</th><th>Khóa</th><th>Liên hệ</th><th>Đơn vị thực tập</th><th>Tình trạng</th></tr></thead>
       <tbody>${rows.map((s) => html`<tr><td>${nameLink(s)}</td><td>${s.mssv}</td><td>${s.class}</td><td>${s.cohort}</td>
         <td>${s.phone}<small>${s.email || 'Chưa có email'}</small></td><td class="wrap">${s.company}<small>${s.unitType}</small></td><td>${ENROL[s.status]}</td></tr>`)}</tbody></table></div>
       ${rows.length ? '' : html`<p class="muted">Không có bạn nào khớp "${state.q}".</p>`}`;
+  }
+
+  /** Biểu mẫu thêm một bạn. Lớp, khóa, đơn vị gợi ý theo các bạn đã có để viết giống nhau. */
+  function studentForm(data, byEmail) {
+    const known = (k) => html`<datalist id="co-${k}">${[...new Set(data.students.map((s) => s[k]).filter(Boolean))].sort().map((v) => html`<option value="${v}"></option>`)}</datalist>`;
+    const field = (k, label) => html`<label>${label}<input name="${k}" list="co-${k}" autocomplete="off"></label>${known(k)}`;
+    const { roles } = TT.team(data.batch);
+    const shared = data.tasks.filter((t) => t.forAll);
+    const past = shared.filter((t) => t.due && t.due < TT.today()).length;
+    return html`
+      <div class="grid2"><label>Họ và tên<input name="fullName" autocomplete="off" required autofocus></label><label>MSSV<input name="mssv" autocomplete="off" required></label></div>
+      <div class="grid2"><label>Email<input name="email" type="email" autocomplete="off"></label><label>Điện thoại<input name="phone" inputmode="tel" autocomplete="off"></label></div>
+      ${byEmail ? html`<p class="hint muted">Sinh viên đăng nhập bằng email. Để trống thì bạn ấy chưa vào được, thêm sau trong hồ sơ.</p>` : ''}
+      <div class="grid2"><div>${field('class', 'Lớp')}</div><div>${field('cohort', 'Khóa')}</div><div>${field('company', 'Đơn vị thực tập')}</div><div>${field('unitType', 'Loại đơn vị')}</div></div>
+      <label>Người liên hệ<input name="contact" autocomplete="off"></label>
+      ${roles.length ? html`<fieldset><legend>Vai trò (nếu có)</legend>${roles.map((r) => html`<label class="check"><input type="checkbox" name="roles" value="${r.id}"> ${r.name}</label>`)}</fieldset>` : ''}
+      ${shared.length ? html`<p class="hint muted">Bạn này sẽ nhận luôn ${shared.length} việc đang giao cho cả đợt${past ? `, trong đó ${past} việc đã quá hạn` : ''}.</p>` : ''}`;
   }
 
   function studentDetail(s, data) {
@@ -217,6 +234,6 @@
       ['sinh-vien', 'Sinh viên', 'Thiết lập'], ['dot', 'Đợt thực tập', 'Thiết lập'], ['sao-luu', 'Sao lưu', 'Thiết lập'], ['cai-dat', 'Cài đặt', 'Thiết lập'],
     ],
     views: { 'theo-doi': tracking, 'canh-bao': follow.alertsPage, 'nhat-ky': follow.weeksPage, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'lich-gap': (data) => TT.connectViews.meetingsPage(data), 'ket-qua': follow.results, 'thong-ke': statistics },
-    batches, studentDetail, taskForm, reviewForm, importForm, logList,
+    batches, studentForm, studentDetail, taskForm, reviewForm, importForm, logList,
   };
 })(window.TT);

@@ -390,6 +390,18 @@ test('màu chủ đạo: màu nhạt bị từ chối, màu hỏng về mặc đ
   TT.useSettings();
 });
 
+test('thêm một sinh viên: làm sạch như khi đọc file, không nhận MSSV hay email trùng', () => {
+  const have = [{ mssv: 'SV01', lastName: 'Lê', firstName: 'B', email: 'b@example.com' }];
+  const s = TT.oneStudent({ fullName: ' Trần  Văn An ', mssv: 'sv 02', email: 'An@Example.com', phone: '901234567', class: '23CT1', roles: ['r1'] }, have);
+  assert.deepEqual([s.lastName, s.firstName, s.mssv, s.email, s.phone, s.class, s.company, s.roles], ['Trần Văn', 'An', 'SV02', 'an@example.com', '0901234567', '23CT1', '', ['r1']]);
+  const bad = (patch, re) => assert.throws(() => TT.oneStudent({ fullName: 'Trần An', mssv: 'SV02', ...patch }, have), re);
+  bad({ mssv: 'sv01' }, /đã có trong đợt: Lê B/);
+  bad({ email: 'B@example.com' }, /đang dùng cho Lê B/);
+  bad({ email: 'abc' }, /chưa đúng dạng/);
+  bad({ fullName: 'An' }, /đủ họ và tên/);
+  bad({ mssv: 'á' }, /MSSV/);
+});
+
 test('AI: mẫu của dịch vụ cũ được đổi về mẫu mặc định, khóa phải đúng dạng', () => {
   TT.useSettings({ ai: { model: 'gemini-3.8-flash', pass: 6 }, key: { value: 'k' } });
   assert.deepEqual([TT.settings.ai.model, TT.settings.ai.pass, TT.settings.key], ['openai/gpt-oss-120b', 6, 'k']);

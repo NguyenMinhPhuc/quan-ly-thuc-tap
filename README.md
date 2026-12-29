@@ -43,6 +43,8 @@ Nhận `.xlsx` và `.csv`. Công cụ tự tìm hàng tiêu đề (có thể có
 
 Tải lại file vào đợt đã có sẽ cập nhật thông tin và thêm bạn mới, giữ nguyên việc, điểm và nhật ký. Bạn không còn trong file mới vẫn được giữ lại.
 
+Thêm từng bạn vào đợt đang có: trang **Sinh viên**, bấm **Thêm sinh viên**. Bạn mới nhận luôn các việc giao cho cả đợt và các buổi gặp sắp tới của cả đợt.
+
 > **Repo này công khai.** Không commit file danh sách thật, file kết quả hay file sao lưu. `.gitignore` đã chặn `.xlsx`, `.csv` và `sao-luu-*.json`.
 
 ## Cài đặt
