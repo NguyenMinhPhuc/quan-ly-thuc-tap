@@ -1,7 +1,7 @@
 /* Màn hình của Admin. Mỗi view nhận (data, state) và trả về html. */
 (function (TT) {
   'use strict';
-  const { html, STATUS, ENROL, fullName, fmtDate, fmtShort, fmtNum, charts } = TT;
+  const { html, STATUS, ENROL, fullName, fmtDate, fmtShort, fmtNum } = TT;
   const { chip, options, empty, link, due } = TT.ui;
   const follow = TT.followViews;
 
@@ -174,35 +174,6 @@
       <div><label>Lời phê<textarea name="feedback" rows="5">${ai ? ai.feedback : old.feedback}</textarea></label>${TT.suggest.bar('feedback', a.id)}</div></div></div></div>`;
   }
 
-  /* ---------- Thống kê ---------- */
-  const figure = (n, digits = 0, unit = '') => (TT.hasScore(n) ? html`<dd data-count="${n}" data-digits="${digits}" data-unit="${unit}">${fmtNum(n, digits)}${unit}</dd>` : html`<dd>–</dd>`);
-  function statistics(data, state) {
-    const st = TT.batchStats(data);
-    const grades = TT.GRADES.map((label) => ({ label, value: st.rows.filter((r) => r.grade === label).length }));
-    const roleRows = TT.team(data.batch).roles.map((r) => {
-      const ids = new Set(data.tasks.filter((t) => t.role === r.id).map((t) => t.id));
-      const count = { todo: 0, doing: 0, submitted: 0, revise: 0, done: 0 };
-      data.assignments.forEach((a) => { if (ids.has(a.taskId)) count[a.status]++; });
-      return { label: r.name, count, total: Object.values(count).reduce((x, y) => x + y, 0) };
-    }).filter((r) => r.total);
-    const by = (key) => charts.bars(TT.groupCount(data.students, key), { unit: ' bạn' });
-    return html`
-      <header class="page-head"><div><h1>Thống kê</h1><p>${data.batch.name}</p></div></header>
-      <dl class="figures"><div><dt>Sinh viên</dt>${figure(data.students.length)}</div><div><dt>Lượt việc hoàn thành</dt>${figure(st.donePct, 0, '%')}</div><div><dt>Đang quá hạn</dt>${figure(st.overdue)}</div><div><dt>Tổng giờ làm</dt>${figure(st.hours)}</div><div><dt>Điểm trung bình</dt>${figure(st.average, 2)}</div></dl>
-      <section class="block"><h2>Tiến độ từng sinh viên</h2>${st.total ? charts.stacked(st.rows.map((r) => ({ label: fullName(r.student), count: r.count, total: r.total }))) : html`<p class="muted">Chưa giao việc nào.</p>`}</section>
-      ${roleRows.length ? html`<section class="block"><h2>Tiến độ theo vai trò</h2>${charts.stacked(roleRows)}</section>` : ''}
-      <div class="two">
-        <section class="block"><h2>Xếp loại</h2>${st.graded ? charts.bars(grades, { unit: ' bạn' }) : html`<p class="muted">Chưa có điểm.</p>`}</section>
-        <section class="block"><h2>Giờ làm theo nhật ký</h2>${st.hours ? charts.bars(st.rows.map((r) => ({ label: fullName(r.student), value: r.hours })).sort((a, b) => b.value - a.value), { unit: ' giờ', digits: 1 }) : html`<p class="muted">Chưa có nhật ký.</p>`}</section>
-        <section class="block"><h2>Theo lớp</h2>${by('class')}</section>
-        <section class="block"><h2>Theo khóa</h2>${by('cohort')}</section>
-        <section class="block"><h2>Theo loại đơn vị</h2>${by('unitType')}</section>
-        <section class="block"><h2>Theo đơn vị thực tập</h2>${by('company')}</section>
-      </div>
-      ${state.compare ? html`<section class="block"><h2>So sánh các đợt</h2><div class="table-wrap"><table><thead><tr><th>Đợt</th><th class="num">Sinh viên</th><th class="num">Lượt việc</th><th class="num">Hoàn thành</th><th class="num">Giờ làm</th><th class="num">Điểm trung bình</th></tr></thead><tbody>
-        ${state.compare.map(({ batch, n, s }) => html`<tr><td>${batch.name}</td><td class="num">${n}</td><td class="num">${s.total}</td><td class="num">${s.donePct}%</td><td class="num">${fmtNum(s.hours, 0)}</td><td class="num">${fmtNum(s.average, 2) || '–'}</td></tr>`)}</tbody></table></div></section>` : ''}`;
-  }
-
   /* ---------- Đợt thực tập ---------- */
   const drop = () => html`<label class="drop" data-drop><input type="file" accept=".xlsx,.csv" data-file><strong>Thả file danh sách vào đây</strong><span>hoặc bấm để chọn file .xlsx, .csv từ máy</span></label>`;
 
@@ -234,7 +205,7 @@
       ['ket-qua', 'Kết quả', 'Tổng kết'], ['thong-ke', 'Thống kê', 'Tổng kết'],
       ['sinh-vien', 'Sinh viên', 'Thiết lập'], ['dot', 'Đợt thực tập', 'Thiết lập'], ['sao-luu', 'Sao lưu', 'Thiết lập'], ['cai-dat', 'Cài đặt', 'Thiết lập'],
     ],
-    views: { 'theo-doi': tracking, 'canh-bao': follow.alertsPage, 'nhat-ky': follow.weeksPage, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'lich-gap': (data) => TT.connectViews.meetingsPage(data), 'ghi-chu': TT.noteViews.page, 'ket-qua': follow.results, 'thong-ke': statistics },
+    views: { 'theo-doi': tracking, 'canh-bao': follow.alertsPage, 'nhat-ky': follow.weeksPage, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'lich-gap': (data) => TT.connectViews.meetingsPage(data), 'ghi-chu': TT.noteViews.page, 'ket-qua': follow.results, 'thong-ke': TT.statsViews.page },
     batches, studentForm, studentDetail, taskForm, reviewForm, importForm, logList,
   };
 })(window.TT);

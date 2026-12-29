@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 globalThis.window = globalThis;
-for (const f of ['util', 'xlsx', 'roster', 'xlsx-write', 'model', 'followup', 'connect', 'team', 'report', 'settings', 'backup']) {
+for (const f of ['util', 'xlsx', 'roster', 'xlsx-write', 'model', 'followup', 'connect', 'team', 'report', 'settings', 'backup', 'charts', 'views-stats']) {
   (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'));
 }
 const TT = globalThis.TT;
@@ -409,6 +409,21 @@ test('ghi chú: không nhận nội dung trống, sao lưu và khôi phục đư
   const file = { batches: [{ id: 'b1', name: 'A' }], students: [], notes: [{ id: 'n1', batchId: 'b1', mssv: 'SV1', text: 'x' }] };
   const { ops } = TT.restorePlan({ batches: file.batches, students: [], notes: [] }, file, { batches: ['b1'] });
   assert.deepEqual(ops, [['set', 'notes', 'n1', { batchId: 'b1', mssv: 'SV1', text: 'x' }]]);
+});
+
+test('thống kê theo tuần: không cộng trùng giờ, tính cả lần nộp lại, có cả tuần trống', () => {
+  const data = {
+    batch: { start: '2027-01-04', end: '2027-02-28' }, students: [{ mssv: 'A' }, { mssv: 'B' }],
+    logs: [{ mssv: 'A', date: '2027-01-05', hours: 3 }, { mssv: 'B', date: '2027-01-06', hours: 4 }],
+    weeks: [{ mssv: 'A', week: '2027-01-04', hours: 20 }],
+    assignments: [{ submittedAt: '2027-01-20T03:00:00.000Z', history: [{ submittedAt: '2027-01-05T03:00:00.000Z' }] }, { submittedAt: '' }],
+  };
+  assert.deepEqual(TT.statsViews.weekly(data, '2027-01-20').map((w) => [w.id, w.hours, w.sent, w.now]), [['2027-01-04', 24, 1, false], ['2027-01-11', 0, 0, false], ['2027-01-18', 0, 1, true]]);
+  assert.deepEqual(TT.statsViews.weekly({ ...data, logs: [], weeks: [], assignments: [] }), []);
+  assert.equal(TT.statsViews.timeline(data.batch, '2027-01-01').text, 'Còn 3 ngày nữa bắt đầu');
+  assert.equal(TT.statsViews.timeline(data.batch, '2027-01-31').pct, 50);
+  assert.equal(TT.statsViews.timeline(data.batch, '2027-03-01').pct, 100);
+  assert.equal(TT.statsViews.timeline({ start: '', end: '' }), null);
 });
 
 test('AI: mẫu của dịch vụ cũ được đổi về mẫu mặc định, khóa phải đúng dạng', () => {

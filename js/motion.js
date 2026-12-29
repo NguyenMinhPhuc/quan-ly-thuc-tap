@@ -79,6 +79,7 @@
   const growBars = (root) => {
     if (calm.matches) return;
     all(root, '.bar-track').forEach((el) => run(el, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], { duration: 700, easing: OUT }));
+    all(root, '.col-plot').forEach((el, i) => run(el, [{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0)' }], { duration: 700, delay: Math.min(i, 12) * 30, fill: 'backwards', easing: OUT }));
   };
 
   /* ---------- Trước và sau khi vẽ lại ---------- */
