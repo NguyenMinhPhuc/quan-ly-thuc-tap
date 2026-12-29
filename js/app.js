@@ -78,14 +78,53 @@
     if (error) toast(error.message, true);
   }
 
-  /** Menu trái, chia nhóm theo phần tử thứ ba của nav. Menu sinh viên ngắn nên không chia. */
+  /* ---------- Menu trái ---------- */
+  const groupOf = (r) => area().nav.find(([k]) => k === r)[2];
+  /** Chia nhóm theo phần tử thứ ba của nav, mỗi lúc mở một nhóm. Menu sinh viên ngắn nên không chia. */
   function menu(r) {
     const links = (list) => list.map(([k, label]) => html`<a href="#/${k}" ${k === r ? html`aria-current="page"` : ''}><span>${label}</span>${k === r ? html`<i></i>` : ''}</a>`);
     const { nav } = area();
+    const opened = state.group ?? groupOf(r);
     return [...new Set(nav.map((n) => n[2]))].map((group) => {
       const list = links(nav.filter((n) => n[2] === group));
-      return group ? html`<div role="group" aria-label="${group}"><p aria-hidden="true">${group}</p>${list}</div>` : list;
+      return group ? html`<details name="menu" data-group="${group}" ${group === opened ? html`open` : ''}><summary>${group}</summary>${list}</details>` : list;
     });
+  }
+  document.addEventListener('toggle', (e) => {
+    const group = e.target.dataset?.group;
+    if (!group) return;
+    if (e.target.open) {
+      state.group = group;
+      root.querySelectorAll('details[data-group][open]').forEach((el) => { if (el !== e.target) el.open = false; }); // trình duyệt cũ chưa hiểu details name
+    } else if (state.group === group) state.group = '';
+  }, true);
+
+  // Máy tính: thu cả cột thành dải hẹp và nhớ trên máy này. Điện thoại: menu Admin là bảng thả xuống, chọn xong thì tự đóng.
+  const SLIM = 'qltt.menu';
+  const phone = window.matchMedia('(max-width: 800px)');
+  root.toggleAttribute('data-slim', localStorage.getItem(SLIM) === 'slim');
+  const menuShown = () => (phone.matches ? root.hasAttribute('data-nav-open') : !root.hasAttribute('data-slim'));
+  function labelMenu() {
+    const btn = root.querySelector('.menu-open');
+    if (!btn) return;
+    btn.setAttribute('aria-expanded', String(menuShown()));
+    btn.title = menuShown() ? 'Ẩn menu' : 'Hiện menu';
+  }
+  phone.addEventListener('change', labelMenu);
+  function toggleMenu() {
+    if (phone.matches) root.toggleAttribute('data-nav-open');
+    else {
+      const slim = root.toggleAttribute('data-slim');
+      try { localStorage.setItem(SLIM, slim ? 'slim' : ''); } catch { /* bộ nhớ đầy: lần sau menu hiện lại */ }
+    }
+    labelMenu();
+  }
+  /** Mở nhóm chứa trang vừa chọn, kể cả khi đi từ liên kết trong trang. */
+  function followMenu(r) {
+    root.removeAttribute('data-nav-open');
+    state.group = groupOf(r);
+    root.querySelectorAll('details[data-group]').forEach((el) => { el.open = el.dataset.group === state.group; });
+    labelMenu();
   }
 
   function draw() {
@@ -99,13 +138,14 @@
     document.title = `${area().nav.find(([k]) => k === r)[1]} | ${toolName()}`;
     const fresh = state.data ? TT.news(state.data, state.user.role).filter((n) => n.at > seenAt()).length : 0;
     put(html`
-      <aside><p class="brand">${toolName()}</p>
+      <aside><div class="top"><button class="menu-open" data-act="menu" aria-controls="nav" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button><p class="brand">${toolName()}</p></div>
         ${state.data ? html`<button class="bell" data-act="news" aria-label="Thông báo${fresh ? `, ${fresh} mới` : ''}"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8.5a5 5 0 0 1 10 0c0 4 1.5 5 1.5 5h-13S5 12.5 5 8.5zM8.3 16.5a2 2 0 0 0 3.4 0"/></svg><span>Thông báo</span>${fresh ? html`<b data-key="news" data-val="${fresh}"><i>${fresh > 99 ? '99+' : fresh}</i></b>` : ''}</button>` : ''}
         ${state.batches.length ? html`<label class="batch">Đợt<select data-batch-select>${state.batches.map((b) => html`<option value="${b.id}" ${b.id === state.batchId ? html`selected` : ''}>${b.name}</option>`)}</select></label>` : ''}
-        <nav>${menu(r)}</nav>
+        <nav id="nav">${menu(r)}</nav>
         <button class="who-open" popovertarget="who"><span><strong>${state.user.name}</strong><small>${isAdmin() ? 'Admin' : 'Sinh viên'}</small></span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
         <div class="who" id="who" popover><button data-act="password">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div></aside>
       <main id="main" tabindex="-1">${store.kind === 'local' ? html`<p class="notice">Chế độ dùng thử: dữ liệu chỉ nằm trong trình duyệt này, máy khác không thấy.</p>` : ''}${view}</main>`);
+    labelMenu();
     TT.settingsViews.wire(root);
     TT.motion.play(root, was);
   }
@@ -290,7 +330,7 @@
       box.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
       box.focus({ preventScroll: true });
     },
-    async logout() { await store.logout(); state.user = null; state.data = null; state.batchId = ''; await start(); },
+    async logout() { await store.logout(); state.user = null; state.group = undefined; root.removeAttribute('data-nav-open'); state.data = null; state.batchId = ''; await start(); },
     'password-link'() {
       const typed = root.querySelector('[name=username]').value;
       dialog({
@@ -375,6 +415,7 @@
       await refresh();
       root.querySelector(`[data-act=role-toggle][data-id="${CSS.escape(s.id)}"][data-role="${CSS.escape(el.dataset.role)}"]`)?.focus();
     },
+    menu() { toggleMenu(); },
     'role-new'() { roleDialog(); },
     'role-edit'(el) { roleDialog(el.dataset.id); },
     async 'template-add'(el) {
@@ -555,7 +596,7 @@
     const file = e.dataTransfer.files[0];
     if (file && state.user?.role === 'admin' && !document.querySelector('dialog[open]')) guard(() => importFile(file));
   });
-  window.addEventListener('hashchange', () => { if (state.user && !state.user.mustChange) { state.q = ''; TT.motion.select(root, route()); root.querySelector('main')?.setAttribute('aria-busy', 'true'); guard(refresh).then(() => { document.getElementById('main')?.focus({ preventScroll: true }); document.getElementById('main')?.removeAttribute('aria-busy'); window.scrollTo(0, 0); }); } });
+  window.addEventListener('hashchange', () => { if (state.user && !state.user.mustChange) { state.q = ''; followMenu(route()); TT.motion.select(root, route()); root.querySelector('main')?.setAttribute('aria-busy', 'true'); guard(refresh).then(() => { document.getElementById('main')?.focus({ preventScroll: true }); document.getElementById('main')?.removeAttribute('aria-busy'); window.scrollTo(0, 0); }); } });
 
   (async () => {
     try {
