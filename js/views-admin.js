@@ -67,7 +67,7 @@
         <div class="actions head"><button data-act="import" data-batch="${data.batch.id}">Cập nhật danh sách từ file</button><button class="primary" data-act="student-new">Thêm sinh viên</button></div></header>
       <div class="toolbar">${search(state)}</div>
       <div class="table-wrap"><table><thead><tr><th>Họ và tên</th><th>MSSV</th><th>Lớp</th><th>Khóa</th><th>Liên hệ</th><th>Đơn vị thực tập</th><th>Tình trạng</th></tr></thead>
-      <tbody>${rows.map((s) => html`<tr><td>${nameLink(s)}</td><td>${s.mssv}</td><td>${s.class}</td><td>${s.cohort}</td>
+      <tbody>${rows.map((s) => html`<tr><td>${nameLink(s)}<small>${TT.noteViews.button(s, data, true)}</small></td><td>${s.mssv}</td><td>${s.class}</td><td>${s.cohort}</td>
         <td>${s.phone}<small>${s.email || 'Chưa có email'}</small></td><td class="wrap">${s.company}<small>${s.unitType}</small></td><td>${ENROL[s.status]}</td></tr>`)}</tbody></table></div>
       ${rows.length ? '' : html`<p class="muted">Không có bạn nào khớp "${state.q}".</p>`}`;
   }
@@ -99,6 +99,7 @@
     const info = [['MSSV', s.mssv], ['Lớp', s.class], ['Khóa', s.cohort], ['Vai trò', TT.roleNames(s, data.batch).join(', ')], ['Loại đơn vị', s.unitType], ...Object.entries(s.extra || {})].filter(([, v]) => v);
     return html`
       <dl class="info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
+      <p class="actions">${TT.noteViews.button(s, data)}</p>
       <div class="grid2">
         <label>Email<input name="email" type="email" value="${s.email}"></label>
         <label>Điện thoại<input name="phone" value="${s.phone}"></label>
@@ -228,12 +229,12 @@
   TT.admin = {
     // Mục cùng nhóm phải đứng liền nhau
     nav: [
-      ['theo-doi', 'Theo dõi', 'Hằng ngày'], ['canh-bao', 'Cảnh báo', 'Hằng ngày'], ['nhat-ky', 'Nhật ký tuần', 'Hằng ngày'], ['lich-gap', 'Lịch gặp', 'Hằng ngày'],
+      ['theo-doi', 'Theo dõi', 'Hằng ngày'], ['canh-bao', 'Cảnh báo', 'Hằng ngày'], ['nhat-ky', 'Nhật ký tuần', 'Hằng ngày'], ['lich-gap', 'Lịch gặp', 'Hằng ngày'], ['ghi-chu', 'Ghi chú', 'Hằng ngày'],
       ['cong-viec', 'Công việc', 'Giao việc'], ['vai-tro', 'Vai trò', 'Giao việc'],
       ['ket-qua', 'Kết quả', 'Tổng kết'], ['thong-ke', 'Thống kê', 'Tổng kết'],
       ['sinh-vien', 'Sinh viên', 'Thiết lập'], ['dot', 'Đợt thực tập', 'Thiết lập'], ['sao-luu', 'Sao lưu', 'Thiết lập'], ['cai-dat', 'Cài đặt', 'Thiết lập'],
     ],
-    views: { 'theo-doi': tracking, 'canh-bao': follow.alertsPage, 'nhat-ky': follow.weeksPage, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'lich-gap': (data) => TT.connectViews.meetingsPage(data), 'ket-qua': follow.results, 'thong-ke': statistics },
+    views: { 'theo-doi': tracking, 'canh-bao': follow.alertsPage, 'nhat-ky': follow.weeksPage, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'lich-gap': (data) => TT.connectViews.meetingsPage(data), 'ghi-chu': TT.noteViews.page, 'ket-qua': follow.results, 'thong-ke': statistics },
     batches, studentForm, studentDetail, taskForm, reviewForm, importForm, logList,
   };
 })(window.TT);

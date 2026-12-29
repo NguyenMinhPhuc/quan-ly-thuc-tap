@@ -270,6 +270,13 @@
   const find = (table, id) => state.data[table].find((x) => x.id === id);
   const confirmBox = (title, text, submit, fn) => dialog({ title, body: html`<p>${text}</p>`, submit, danger: true, onSubmit: fn });
 
+  /** Hồ sơ có thể đang mở phía sau, nên đổi cả số ghi chú trên nút ở đó. */
+  async function notesChanged(message) {
+    await refresh();
+    document.querySelectorAll('dialog [data-act=notes]').forEach((el) => { el.outerHTML = TT.render(TT.noteViews.button(find('students', el.dataset.id), state.data)); });
+    toast(message);
+  }
+
   function taskDialog(task) {
     dialog({
       title: task.id ? 'Sửa việc' : 'Giao việc', submit: task.id ? 'Lưu thay đổi' : 'Giao việc', body: TT.admin.taskForm(task, state.data),
@@ -418,6 +425,30 @@
         async onSubmit(f) { await store.saveStudent(s.id, Object.fromEntries(f)); await refresh(); toast('Đã lưu hồ sơ'); },
       });
     },
+    notes(el) {
+      const s = find('students', el.dataset.id);
+      dialog({
+        title: `Ghi chú: ${fullName(s)}`, submit: 'Lưu ghi chú', body: TT.noteViews.form(s, state.data),
+        async onSubmit(f) {
+          await store.saveNote({ batchId: state.batchId, mssv: s.mssv, text: f.get('text') });
+          await notesChanged('Đã lưu ghi chú');
+        },
+      });
+    },
+    'note-edit'(el) {
+      const n = find('notes', el.dataset.id);
+      el.closest('dialog')?.close();
+      dialog({
+        title: 'Sửa ghi chú', submit: 'Lưu thay đổi', body: html`<label>Nội dung<textarea name="text" rows="6" maxlength="5000" autofocus>${n.text}</textarea></label>`,
+        async onSubmit(f) { await store.saveNote({ ...n, text: f.get('text') }); await notesChanged('Đã lưu thay đổi'); },
+      });
+    },
+    'note-delete'(el) {
+      const n = find('notes', el.dataset.id);
+      el.closest('dialog')?.close();
+      confirmBox('Xóa ghi chú', `Xóa ghi chú "${n.text.length > 120 ? `${n.text.slice(0, 120)}...` : n.text}"?`, 'Xóa ghi chú', async () => { await store.deleteNote(n.id); await notesChanged('Đã xóa ghi chú'); });
+    },
+    'export-notes'() { TT.download(`ghi-chu-${TT.slug(state.data.batch.name)}.xlsx`, TT.toXlsx(TT.noteViews.sheets(state.data))); },
     'reset-pass'(el) {
       confirmBox('Cấp lại mật khẩu', 'Mật khẩu cũ sẽ không dùng được nữa.', 'Cấp lại', async () => {
         const a = await store.resetPassword(el.dataset.id);
@@ -646,6 +677,7 @@
   document.addEventListener('change', (e) => {
     if (e.target.matches('[data-batch-select]')) { state.batchId = e.target.value; state.q = ''; state.job = ''; state.week = ''; guard(refresh); }
     if (e.target.matches('[data-template-view]')) { TT.teamViews.setView(e.target.value); draw(); root.querySelector('[data-template-view]:checked')?.focus(); }
+    if (e.target.matches('[data-notes-view]')) { state.notesView = e.target.value; draw(); root.querySelector('[data-notes-view]')?.focus(); }
     if (e.target.matches('[data-week]')) { state.week = e.target.value; draw(); }
     if (e.target.matches('[data-job]')) { state.job = e.target.value; draw(); }
     if (e.target.matches('[data-file]') && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; guard(() => importFile(f)); }

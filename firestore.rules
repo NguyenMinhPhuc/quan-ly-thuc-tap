@@ -15,6 +15,7 @@ rules_version = '2';
 // meetings/{id ngẫu nhiên}     batchId, title, date, start, end, place, note, forAll, createdAt, changedAt, cancelledAt
 // settings/app                 thông số hệ thống mọi người đăng nhập đều đọc: name, grades, limits, dueDays, redueDays, allowLate, report
 // settings/ai                  thông số AI, chỉ Admin đọc: model, auto, pass, splitNote, gradeNote
+// notes/{id ngẫu nhiên}        batchId, mssv, text, createdAt, editedAt (ghi chú riêng của giảng viên, chỉ Admin đọc)
 // attendance/{meetingId_mssv}  batchId, meetingId, mssv, email, status (Admin điểm danh), reply, reason, repliedAt (sinh viên trả lời)
 //
 // Sinh viên được nhận ra bằng email đã xác minh. Mọi thứ không được cho phép bên dưới đều bị từ chối.
@@ -104,6 +105,13 @@ service cloud.firestore {
       return data.keys().hasOnly(['batchId', 'assignmentId', 'taskId', 'mssv', 'email', 'by', 'text', 'createdAt'])
         && text(data.assignmentId, 80)
         && text(data.text, 5000) && data.text.size() > 0;
+    }
+    function validNote(data) {
+      return data.keys().hasOnly(['batchId', 'mssv', 'text', 'createdAt', 'editedAt'])
+        && text(data.batchId, 40) && text(data.mssv, 30)
+        && text(data.text, 5000) && data.text.size() > 0
+        && isoTime(data.createdAt)
+        && (data.editedAt == '' || isoTime(data.editedAt));
     }
     function pastTime(value) {
       return value is timestamp && value <= request.time;
@@ -195,6 +203,12 @@ service cloud.firestore {
         && request.resource.data.by in ['student', 'teacher']
         && pastTime(request.resource.data.createdAt);
       allow delete: if isAdmin();
+    }
+
+    // Ghi chú riêng của giảng viên. Sinh viên không đọc được, kể cả ghi chú về chính mình.
+    match /notes/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin() && validNote(request.resource.data);
     }
 
     // Giống tasks: id ngẫu nhiên, sinh viên chỉ mở được buổi mình biết id qua dòng điểm danh

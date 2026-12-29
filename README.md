@@ -110,6 +110,7 @@ Gói miễn phí giới hạn số lần gọi theo phút và theo ngày. Vượ
 - **Hỏi đáp:** mỗi việc của mỗi sinh viên có một luồng tin riêng, chỉ bạn đó và Admin đọc được. Tin đã gửi không sửa được. Câu hỏi chưa trả lời hiện ở trang Theo dõi.
 - **Nộp lại:** khi chấm "Cần sửa", Admin ghi góp ý và có thể đặt hạn nộp lại. Sinh viên sửa bài thì bản cũ cùng góp ý được giữ lại, tối đa 10 bản. Nộp lại trong hạn mới không bị tính trễ.
 - **Lịch gặp:** mời cả đợt hoặc từng bạn, lặp hằng tuần được. Sinh viên báo đến hoặc xin vắng kèm lý do trước giờ gặp; Admin điểm danh.
+- **Ghi chú riêng:** Admin ghi về từng bạn ở trang Sinh viên hoặc trong hồ sơ, xem tổng hợp ở trang **Ghi chú** (tìm theo tên hoặc nội dung, xếp theo sinh viên hoặc mới nhất, tải Excel). Sinh viên không đọc được, quy tắc Firestore chặn cả bảng `notes`. File sao lưu có kèm ghi chú.
 - **Thông báo:** tính từ dữ liệu trong 21 ngày gần nhất, không gửi email. Dấu "mới" nhớ riêng trên từng máy. Trang tự tải lại khi quay lại sau ít nhất 5 phút.
 
 ## Cách tính
@@ -129,6 +130,7 @@ Gói miễn phí giới hạn số lần gọi theo phút và theo ngày. Vượ
 | `js/model.js` | Trạng thái, điểm, tổng hợp, kiểm tra dữ liệu nhập |
 | `js/followup.js`, `js/views-followup.js` | Nhật ký tuần, cảnh báo, phiếu đánh giá |
 | `js/connect.js`, `js/views-connect.js` | Các lần nộp, hỏi đáp, lịch gặp, điểm danh, thông báo |
+| `js/views-notes.js` | Ghi chú riêng về sinh viên và trang tổng hợp |
 | `js/xlsx-write.js` | Ghi file Excel |
 | `js/team.js`, `js/views-team.js` | Vai trò, mẫu và cách tách việc |
 | `js/report.js`, `js/views-report.js` | Mẫu báo cáo, điểm AI, che thông tin cá nhân |

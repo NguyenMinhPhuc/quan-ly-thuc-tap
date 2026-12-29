@@ -9,7 +9,7 @@
   const LOCAL = 'quan-ly-thuc-tap';
   const FIREBASE = 'quan-ly-thuc-tap-firebase';
   // Các bảng có batchId. Đợt được ghi trước, dòng thừa xóa sau cùng.
-  const OF_BATCH = ['students', 'tasks', 'assignments', 'logs', 'weeks', 'comments', 'meetings', 'attendance'];
+  const OF_BATCH = ['students', 'tasks', 'assignments', 'logs', 'weeks', 'comments', 'meetings', 'attendance', 'notes'];
 
   const goodId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 200 && !id.includes('/');
 

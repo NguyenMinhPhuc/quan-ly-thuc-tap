@@ -402,6 +402,15 @@ test('thêm một sinh viên: làm sạch như khi đọc file, không nhận MS
   bad({ mssv: 'á' }, /MSSV/);
 });
 
+test('ghi chú: không nhận nội dung trống, sao lưu và khôi phục được', () => {
+  assert.equal(TT.check.note('  Chăm chỉ\n'), 'Chăm chỉ');
+  assert.throws(() => TT.check.note('  '), /Hãy viết/);
+  assert.throws(() => TT.check.note('a'.repeat(5001)), /5\.000/);
+  const file = { batches: [{ id: 'b1', name: 'A' }], students: [], notes: [{ id: 'n1', batchId: 'b1', mssv: 'SV1', text: 'x' }] };
+  const { ops } = TT.restorePlan({ batches: file.batches, students: [], notes: [] }, file, { batches: ['b1'] });
+  assert.deepEqual(ops, [['set', 'notes', 'n1', { batchId: 'b1', mssv: 'SV1', text: 'x' }]]);
+});
+
 test('AI: mẫu của dịch vụ cũ được đổi về mẫu mặc định, khóa phải đúng dạng', () => {
   TT.useSettings({ ai: { model: 'gemini-3.8-flash', pass: 6 }, key: { value: 'k' } });
   assert.deepEqual([TT.settings.ai.model, TT.settings.ai.pass, TT.settings.key], ['openai/gpt-oss-120b', 6, 'k']);
