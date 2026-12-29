@@ -113,6 +113,10 @@ Gói miễn phí giới hạn số lần gọi theo phút và theo ngày. Vượ
 - **Ghi chú riêng:** Admin ghi về từng bạn ở trang Sinh viên hoặc trong hồ sơ, xem tổng hợp ở trang **Ghi chú** (tìm theo tên hoặc nội dung, xếp theo sinh viên hoặc mới nhất, tải Excel). Sinh viên không đọc được, quy tắc Firestore chặn cả bảng `notes`. File sao lưu có kèm ghi chú.
 - **Thông báo:** tính từ dữ liệu trong 21 ngày gần nhất, không gửi email. Dấu "mới" nhớ riêng trên từng máy. Trang tự tải lại khi quay lại sau ít nhất 5 phút.
 
+## Thống kê
+
+Trang Thống kê gồm phần trăm việc đã xong, trạng thái việc, thời gian đã qua của đợt, giờ làm và bài nộp theo tuần, xếp loại, tiến độ từng bạn và từng vai trò, thành phần sinh viên và so sánh các đợt. Biểu đồ chưa có dữ liệu thì ẩn. Bài nộp mỗi tuần tính cả các lần nộp lại.
+
 ## Cách tính
 
 - Điểm trung bình = tổng (điểm × hệ số) / tổng hệ số, chỉ tính việc đã hoàn thành và có điểm.
@@ -130,6 +134,7 @@ Gói miễn phí giới hạn số lần gọi theo phút và theo ngày. Vượ
 | `js/model.js` | Trạng thái, điểm, tổng hợp, kiểm tra dữ liệu nhập |
 | `js/followup.js`, `js/views-followup.js` | Nhật ký tuần, cảnh báo, phiếu đánh giá |
 | `js/connect.js`, `js/views-connect.js` | Các lần nộp, hỏi đáp, lịch gặp, điểm danh, thông báo |
+| `js/views-stats.js` | Trang Thống kê |
 | `js/views-notes.js` | Ghi chú riêng về sinh viên và trang tổng hợp |
 | `js/xlsx-write.js` | Ghi file Excel |
 | `js/team.js`, `js/views-team.js` | Vai trò, mẫu và cách tách việc |
