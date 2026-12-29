@@ -13,26 +13,43 @@
     const from = (name) => import(`../vendor/firebase/firebase-${name}.js`);
     const [core, authLib, checkLib, aiLib] = await Promise.all(['app', 'auth', 'app-check', 'ai'].map(from));
     const instance = core.initializeApp(app);
-    const appCheck = ai.siteKey && checkLib.initializeAppCheck(instance, { provider: new checkLib.ReCaptchaEnterpriseProvider(ai.siteKey), isTokenAutoRefreshEnabled: true });
+    const appCheck = ai.siteKey && checkLib.initializeAppCheck(instance, { provider: new checkLib.ReCaptchaEnterpriseProvider(ai.siteKey), isTokenAutoRefreshEnabled: false });
     const auth = authLib.getAuth(instance); // dùng chung phiên đăng nhập với store-firebase.js
     if (emulators) authLib.connectAuthEmulator(auth, `http://${emulators.auth}`, { disableWarnings: true });
     await auth.authStateReady();
     const attest = async () => { if (appCheck) await checkLib.getLimitedUseToken(appCheck); };
-    return { attest, lib: aiLib, service: aiLib.getAI(instance, { backend: new aiLib.GoogleAIBackend(), useLimitedUseAppCheckTokens: true }) };
+    return { attest, close: () => core.deleteApp(instance), lib: aiLib, service: aiLib.getAI(instance, { backend: new aiLib.GoogleAIBackend(), useLimitedUseAppCheckTokens: true }) };
   }
 
-  const NO_ATTEST = 'App Check không xác nhận được trang này nên Firebase từ chối gọi AI. Thường do khóa reCAPTCHA không thuộc project Firebase đang dùng.';
+  /** Bị App Check từ chối một lần thì SDK tự khóa 24 giờ, tới khi tải lại trang. Đóng rồi mở lại để lần gọi sau được thử thật. */
+  async function reopen() {
+    const old = opening;
+    opening = null;
+    try { await (await old)?.close(); } catch (e) { console.error(e); }
+  }
+  /** App Check thỉnh thoảng từ chối lần đầu rồi nhận lần sau, nên thử lại đúng một lần. */
+  async function retryAttest(refused, call) {
+    try { return await call(); } catch (e) {
+      if (!refused(e)) throw e;
+      await reopen();
+      await new Promise((ok) => { setTimeout(ok, 1500); });
+      try { return await call(); } catch (x) { if (refused(x)) await reopen(); throw x; }
+    }
+  }
+
+  const NO_ATTEST = 'App Check không xác nhận được trang này nên Firebase từ chối gọi AI. Tải lại trang rồi thử lại sau vài phút.';
   async function ask(rules, schema, input, name = TT.settings.ai.model) {
     if (!ready) check.fail('AI chưa được bật.');
-    opening ||= open();
     let raw;
     try {
-      const { lib, service } = await opening;
-      const model = lib.getGenerativeModel(service, {
-        model: name, systemInstruction: rules,
-        generationConfig: { responseMimeType: 'application/json', responseSchema: schema(lib.Schema) },
-      }, { timeout: 120000 });
-      raw = (await model.generateContent(JSON.stringify(input))).response.text();
+      raw = await retryAttest((e) => e.customErrorData?.status === 401, async () => {
+        const { lib, service } = await (opening ||= open());
+        const model = lib.getGenerativeModel(service, {
+          model: name, systemInstruction: rules,
+          generationConfig: { responseMimeType: 'application/json', responseSchema: schema(lib.Schema) },
+        }, { timeout: 120000 });
+        return (await model.generateContent(JSON.stringify(input))).response.text();
+      });
     } catch (e) {
       console.error(e);
       const status = e.customErrorData?.status;
@@ -79,11 +96,9 @@
     async test(name) {
       const from = Date.now();
       if (ready) {
-        opening ||= open();
-        const { attest } = await opening;
-        try { await attest(); } catch (e) { // tách lỗi khóa reCAPTCHA khỏi lỗi của Gemini, kèm mã để tra
+        try { await retryAttest(() => true, async () => (await (opening ||= open())).attest()); } catch (e) { // tách lỗi khóa reCAPTCHA khỏi lỗi của Gemini, kèm mã để tra
           console.error(e);
-          check.fail(`${NO_ATTEST} Mã lỗi: ${[e.code, e.customData?.httpStatus].filter(Boolean).join(' ') || e.message}`);
+          check.fail(`${NO_ATTEST} Mã lỗi: ${[e.code, e.customData?.httpStatus].filter(Boolean).join(' ') || e.message}, khóa ...${(config.ai.siteKey || '').slice(-6)}`);
         }
       }
       await ask('Trả lời đúng một đối tượng JSON với "ok" là true.', (S) => S.object({ properties: { ok: S.boolean() } }), { test: true }, name);
