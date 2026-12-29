@@ -9,7 +9,7 @@
   const { uid, clean, check } = TT;
 
   const PREFIX = 'qltt.';
-  const TABLES = ['users', 'batches', 'students', 'tasks', 'assignments', 'logs', 'weeks', 'comments', 'meetings', 'attendance', 'settings'];
+  const TABLES = ['users', 'batches', 'students', 'tasks', 'assignments', 'logs', 'weeks', 'comments', 'meetings', 'attendance', 'notes', 'settings'];
   const SESSION = PREFIX + 'session';
 
   const read = (t) => JSON.parse(localStorage.getItem(PREFIX + t) || '[]');
@@ -103,7 +103,7 @@
       const u = need();
       const of = (t) => read(t).filter((x) => x.batchId === batchId);
       const batch = read('batches').find((b) => b.id === batchId) || fail('Không tìm thấy đợt thực tập.');
-      const data = { batch, students: of('students').sort(TT.byName), tasks: of('tasks'), assignments: of('assignments'), logs: of('logs'), weeks: of('weeks'), comments: of('comments'), meetings: of('meetings'), attendance: of('attendance') };
+      const data = { batch, students: of('students').sort(TT.byName), tasks: of('tasks'), assignments: of('assignments'), logs: of('logs'), weeks: of('weeks'), comments: of('comments'), meetings: of('meetings'), attendance: of('attendance'), notes: u.role === 'admin' ? of('notes') : [] };
       if (u.role !== 'admin') {
         const own = (x) => x.mssv === u.username;
         data.students = data.students.filter(own);
@@ -123,6 +123,7 @@
       data.weeks.sort((a, b) => b.week.localeCompare(a.week));
       data.comments.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       data.meetings.sort(TT.byMeeting);
+      data.notes.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       return data;
     },
     async saveBatch({ id, ...input }) {
@@ -144,7 +145,7 @@
     },
     async deleteBatch(id) {
       need('admin');
-      for (const t of ['students', 'tasks', 'assignments', 'logs', 'weeks', 'comments', 'meetings', 'attendance']) write(t, read(t).filter((x) => x.batchId !== id));
+      for (const t of ['students', 'tasks', 'assignments', 'logs', 'weeks', 'comments', 'meetings', 'attendance', 'notes']) write(t, read(t).filter((x) => x.batchId !== id));
       write('batches', read('batches').filter((b) => b.id !== id));
       const left = new Set(read('students').map((s) => s.mssv));
       write('users', read('users').filter((u) => u.role === 'admin' || left.has(u.username)));
@@ -269,6 +270,18 @@
       }]);
     },
 
+    /** Ghi chú riêng của giảng viên, sinh viên không nhận được. Có id là sửa. */
+    async saveNote({ id, batchId, mssv, text }) {
+      need('admin');
+      const fields = { text: check.note(text) };
+      const all = read('notes');
+      write('notes', id ? all.map((n) => (n.id === id ? { ...n, ...fields, editedAt: now() } : n)) : [...all, { id: uid(), batchId, mssv, ...fields, createdAt: now(), editedAt: '' }]);
+    },
+    async deleteNote(id) {
+      need('admin');
+      write('notes', read('notes').filter((n) => n.id !== id));
+    },
+
     /** list: các buổi cùng danh sách mời (nhiều buổi khi lặp hằng tuần). Bỏ mời thì xóa dòng điểm danh của bạn đó. */
     async saveMeetings(batchId, list, mssvs) {
       need('admin');
@@ -348,7 +361,7 @@
       if (!(await store.needsSetup())) need('admin');
       let d;
       try { d = JSON.parse(text); } catch { fail('File sao lưu bị hỏng.'); }
-      for (const t of ['weeks', 'comments', 'meetings', 'attendance', 'settings']) if (d && !d[t]) d[t] = []; // file sao lưu cũ chưa có các bảng này
+      for (const t of ['weeks', 'comments', 'meetings', 'attendance', 'notes', 'settings']) if (d && !d[t]) d[t] = []; // file sao lưu cũ chưa có các bảng này
       if (!d || d.app !== 'quan-ly-thuc-tap' || !TABLES.every((t) => Array.isArray(d[t]))) fail('Đây không phải file sao lưu của công cụ này.');
       if (!d.users.some((u) => u.role === 'admin')) fail('File sao lưu không có tài khoản Admin.');
       TABLES.forEach((t) => write(t, d[t]));

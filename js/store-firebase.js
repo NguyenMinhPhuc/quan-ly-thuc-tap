@@ -76,7 +76,7 @@
 
     /** Quy tắc Firestore bản cũ chưa có các bảng thêm sau: coi như bảng trống để phần còn lại của trang vẫn chạy.
         off ghi lại các bảng chưa dùng được. */
-    const LATER = ['weeks', 'comments', 'meetings', 'attendance', 'settings'];
+    const LATER = ['weeks', 'comments', 'meetings', 'attendance', 'notes', 'settings'];
     const whenReady = (promise, table, off) => promise.catch((e) => {
       if (e.code !== 'permission-denied' || !LATER.includes(table)) throw e;
       off?.add(table);
@@ -168,9 +168,10 @@
       async loadBatch(batchId) {
         const own = !(await isAdmin());
         const off = new Set();
-        const [batch, students, assignments, logs, weeks, comments, attendance] = await Promise.all([
+        const [batch, students, assignments, logs, weeks, comments, attendance, notes] = await Promise.all([
           T('batches').doc(batchId).get(), inBatch('students', batchId, own), inBatch('assignments', batchId, own), inBatch('logs', batchId, own),
           ...['weeks', 'comments', 'attendance'].map((table) => inLater(table, batchId, own, off)),
+          own ? [] : inLater('notes', batchId, false, off),
         ]);
         if (!batch.exists) fail('Không tìm thấy đợt thực tập.');
         if (own && !students.length) fail('Bạn không thuộc đợt thực tập này.');
@@ -187,6 +188,7 @@
           weeks: weeks.map(weekRow).sort((a, b) => b.week.localeCompare(a.week)),
           comments: comments.map(commentRow).sort((a, b) => a.createdAt.localeCompare(b.createdAt)), attendance, meetings: meetings.sort(TT.byMeeting),
           weeksOff: off.has('weeks'), talkOff: off.has('comments'), meetOff: off.has('attendance'),
+          notes: notes.sort((a, b) => b.createdAt.localeCompare(a.createdAt)), notesOff: off.has('notes'),
         };
       },
       async saveBatch({ id, ...input }) { await T('batches').doc(id).update(check.batch(input)); },
@@ -194,7 +196,7 @@
       async saveCriteria(batchId, list) { await T('batches').doc(batchId).update({ criteria: check.criteria(list) }); },
       async deleteBatch(id) {
         const ops = [];
-        for (const table of ['comments', 'attendance', 'meetings', 'weeks', 'logs', 'assignments', 'tasks', 'students']) for (const r of await inLater(table, id)) ops.push(['delete', table, r.id]);
+        for (const table of ['notes', 'comments', 'attendance', 'meetings', 'weeks', 'logs', 'assignments', 'tasks', 'students']) for (const r of await inLater(table, id)) ops.push(['delete', table, r.id]);
         await commit([...ops, ['delete', 'batches', id]]);
       },
 
@@ -299,6 +301,14 @@
           batchId, assignmentId, taskId, mssv, email: owner, by: (await isAdmin()) ? 'teacher' : 'student', text, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         });
       },
+
+      /** Ghi chú riêng của giảng viên: bảng riêng, vì sinh viên đọc được mọi trường trong hồ sơ của mình. Có id là sửa. */
+      async saveNote({ id, batchId, mssv, text }) {
+        const fields = { text: check.note(text) };
+        if (id) await T('notes').doc(id).update({ ...fields, editedAt: now() });
+        else await T('notes').doc(uid()).set({ batchId, mssv, ...fields, createdAt: now(), editedAt: '' });
+      },
+      async deleteNote(id) { await T('notes').doc(id).delete(); },
 
       async saveMeetings(batchId, list, mssvs) {
         check.invited(mssvs);

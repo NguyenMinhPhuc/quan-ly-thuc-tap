@@ -167,5 +167,13 @@
       .filter((n) => n.at && n.at <= max && n.at >= min).sort((a, b) => b.at.localeCompare(a.at));
   }
 
+  /** Ghi chú riêng của giảng viên về một sinh viên. */
+  TT.check.note = (value) => {
+    const text = String(value ?? '').trim();
+    if (!text) TT.check.fail('Hãy viết nội dung ghi chú.');
+    if (text.length > 5000) TT.check.fail('Ghi chú không quá 5.000 ký tự.');
+    return text;
+  };
+
   Object.assign(TT, { nextHistory, staleReview, talkOf, openQuestions, ATTEND, meetingEnd, byMeeting, meetingChanged, newAttendance, openMeetings, attendanceOf, needsRoll, news, localDate });
 })(window.TT);

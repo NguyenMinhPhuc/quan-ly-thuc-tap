@@ -520,6 +520,19 @@ form .hint { margin-bottom: 12px; }
   .criteria select { grid-column: 1 / -1; grid-row: 2; }
 }
 
+/* Ghi chú riêng của giảng viên */
+.notes { list-style: none; margin: 0; padding: 0; }
+td small [data-act=notes] { font-weight: 400; }
+.note { padding: 12px 0; border-top: 1px solid var(--line); }
+.note time { font-size: 13px; color: var(--muted); }
+.note-tools { margin-top: 4px; font-size: 14px; }
+.note .pre { max-width: 90ch; }
+.note-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 16px; align-items: start; }
+.note-people header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; }
+.note-people header p { grid-row: 2; }
+.note-people .notes { padding: 0 18px; }
+.note-people .note:first-child { border-top: 0; }
+
 /* Nút AI gợi ý, nằm sát dưới ô nhập */
 .suggest { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: -10px 0 14px; font-size: 14px; }
 .suggest .quiet { margin: 0; }
