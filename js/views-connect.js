@@ -121,8 +121,8 @@
     return html`
       <header class="page-head"><div><h1>Lịch gặp</h1><p>${sum.total ? `Bạn đã đến ${sum.came}/${sum.total} buổi` : ''}</p></div></header>
       ${offNotice(data)}
-      ${soon.length ? html`<ul class="meets">${soon.map((m) => card(m, answer(m)))}</ul>` : data.meetOff ? '' : empty('Chưa có buổi gặp sắp tới', 'Khi giảng viên đặt lịch, bạn sẽ thấy giờ và chỗ gặp ở đây.')}
-      ${past.length ? html`<section class="block"><h2>Đã qua</h2><ul class="lines">${past.map((m) => html`<li><span>${m.title}<small>${fmtDate(m.date)}, ${hours(m)}</small></span><span>${ATTEND[rowOf.get(m.id).status].label}</span></li>`)}</ul></section>` : ''}`;
+      <div class="${past.length ? 'split' : ''}"><div>${soon.length ? html`<ul class="meets">${soon.map((m) => card(m, answer(m)))}</ul>` : data.meetOff ? '' : empty('Chưa có buổi gặp sắp tới', 'Khi giảng viên đặt lịch, bạn sẽ thấy giờ và chỗ gặp ở đây.')}</div>
+      ${past.length ? html`<section class="block"><h2>Đã qua</h2><ul class="lines">${past.map((m) => html`<li><span>${m.title}<small>${fmtDate(m.date)}, ${hours(m)}</small></span><span>${ATTEND[rowOf.get(m.id).status].label}</span></li>`)}</ul></section>` : ''}</div>`;
   }
 
   /* ---------- Thông báo ---------- */
