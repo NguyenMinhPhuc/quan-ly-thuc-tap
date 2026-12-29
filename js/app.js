@@ -131,6 +131,7 @@
     const r = route();
     let view;
     if (isAdmin() && r === 'cai-dat') view = TT.settingsViews.page(state, store);
+    else if (isAdmin() && r === 'sao-luu') view = TT.backupViews.page(state, store);
     else if (isAdmin() && (r === 'dot' || !state.data)) view = TT.admin.batches(state);
     else if (!state.data) view = TT.ui.empty('Bạn chưa có trong đợt thực tập nào', 'Hãy báo giảng viên phụ trách kiểm tra lại danh sách và email của bạn.');
     else view = area().views[r](state.data, state);
@@ -364,7 +365,35 @@
       const b = state.batches.find((x) => x.id === el.dataset.id);
       confirmBox('Xóa đợt thực tập', `Xóa "${b.name}" cùng toàn bộ sinh viên, việc, điểm và nhật ký của đợt. Không khôi phục được nếu chưa sao lưu.`, 'Xóa đợt', async () => { await store.deleteBatch(b.id); await refresh(); toast('Đã xóa đợt'); });
     },
-    async backup() { TT.download(`sao-luu-thuc-tap-${TT.today()}.json`, await store.exportAll(), 'application/json'); },
+    async backup() {
+      TT.download(`sao-luu-thuc-tap-${TT.today()}.json`, await store.exportAll(), 'application/json');
+      TT.backupViews.remember();
+      draw();
+      toast('Đã tải file sao lưu');
+    },
+    'restore-pick'() {
+      pickFile('.json', async (file) => {
+        const saved = TT.readBackup(await file.text(), store.kind);
+        const before = JSON.parse(await store.exportAll());
+        dialog({
+          title: 'Khôi phục dữ liệu', submit: 'Khôi phục', danger: true,
+          body: TT.backupViews.preview(before, saved),
+          async onSubmit(f) {
+            const pick = { batches: f.getAll('batch'), settings: f.has('settings'), exact: f.has('exact') };
+            if (!pick.batches.length && !pick.settings) TT.check.fail('Hãy chọn ít nhất một phần để khôi phục.');
+            const text = await store.exportAll(); // đọc lại: dữ liệu có thể đã đổi trong lúc xem trước
+            const { ops, added, changed } = TT.restorePlan(JSON.parse(text), saved, pick);
+            const gone = ops.filter(([kind]) => kind === 'delete').length;
+            if (ops.length) {
+              TT.download(`sao-luu-truoc-khoi-phuc-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.json`, text, 'application/json');
+              await store.writeRows(ops);
+            }
+            await refresh();
+            toast(ops.length ? `Đã khôi phục: thêm lại ${added}, sửa ${changed}, xóa ${gone} mục` : 'Dữ liệu đã giống file sao lưu, không có gì thay đổi');
+          },
+        });
+      });
+    },
     restore() {
       pickFile('.json', async (file) => {
         const text = await file.text();

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 globalThis.window = globalThis;
-for (const f of ['util', 'xlsx', 'roster', 'xlsx-write', 'model', 'followup', 'connect', 'team', 'report', 'settings']) {
+for (const f of ['util', 'xlsx', 'roster', 'xlsx-write', 'model', 'followup', 'connect', 'team', 'report', 'settings', 'backup']) {
   (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'));
 }
 const TT = globalThis.TT;
@@ -343,4 +343,36 @@ test('tăng phiên bản: số được tăng thêm 1, các số sau về 0', ()
   assert.equal(bump('1.1.9', 'chuc-nang'), '1.2.0');
   assert.equal(bump('1.2.3', 'cong-nghe'), '2.0.0');
   assert.throws(() => bump('1.1.0', 'khac'), /Chọn một trong/);
+});
+
+test('khôi phục: chỉ ghi dòng khác, giữ dòng phát sinh trừ khi chọn xóa, không đụng đợt khác', () => {
+  const file = {
+    app: 'quan-ly-thuc-tap-firebase', version: 1, savedAt: '2027-01-01T00:00:00.000Z',
+    batches: [{ id: 'b1', name: 'A' }, { id: 'b2', name: 'B' }], settings: [{ id: 'app', name: 'Cũ' }],
+    students: [{ id: 'b1_1', batchId: 'b1', mssv: '1', email: 'cu@x.vn' }, { id: 'b2_9', batchId: 'b2', mssv: '9', email: 'k@x.vn' }],
+    logs: [{ id: 'l1', batchId: 'b1', mssv: '1', email: 'cu@x.vn', content: 'cũ' }, { id: 'l2', batchId: 'b1', mssv: '1', email: 'cu@x.vn', content: 'bị xóa' }],
+  };
+  const saved = TT.readBackup(JSON.stringify(file), 'firebase');
+  const now = {
+    batches: [{ name: 'A', id: 'b1' }], settings: [{ id: 'app', name: 'Mới' }],
+    students: [{ id: 'b1_1', batchId: 'b1', mssv: '1', email: 'moi@x.vn' }],
+    logs: [{ id: 'l1', batchId: 'b1', mssv: '1', email: 'cu@x.vn', content: 'đã sửa' }, { id: 'l3', batchId: 'b1', mssv: '1', email: 'moi@x.vn', content: 'thêm sau' }],
+    weeks: [{ id: 'w', batchId: 'b1', mssv: '1', email: 'cu@x.vn' }],
+  };
+  const keep = TT.restorePlan(now, saved, { batches: ['b1'] });
+  assert.deepEqual(keep.ops.map((o) => o.slice(0, 3).join(' ')), ['set students b1_1', 'set logs l1', 'set logs l2', 'update logs l3']);
+  assert.deepEqual([keep.added, keep.changed, keep.extra], [1, 2, 1]);
+  assert.equal(keep.ops[1][3].id, undefined);
+  const exact = TT.restorePlan(now, saved, { batches: ['b1'], exact: true, settings: true });
+  assert.deepEqual(exact.ops.slice(-2).map((o) => o.slice(0, 3).join(' ')), ['set settings app', 'delete logs l3']); // file không có bảng weeks nên không xóa
+  assert.deepEqual(TT.restorePlan(saved, saved, { batches: ['b1', 'b2'], settings: true, exact: true }).ops, []);
+});
+
+test('khôi phục: từ chối file hỏng, file của nơi lưu khác', () => {
+  const good = { app: 'quan-ly-thuc-tap-firebase', version: 1, batches: [] };
+  assert.throws(() => TT.readBackup('{', 'firebase'), /bị hỏng/);
+  assert.throws(() => TT.readBackup('{}', 'firebase'), /không phải file sao lưu/);
+  assert.throws(() => TT.readBackup(JSON.stringify(good), 'local'), /Firebase/);
+  assert.throws(() => TT.readBackup(JSON.stringify({ ...good, version: 2 }), 'firebase'), /mới hơn/);
+  assert.throws(() => TT.readBackup(JSON.stringify({ ...good, logs: [{ id: 'a/b', batchId: 'x' }] }), 'firebase'), /bị hỏng/);
 });

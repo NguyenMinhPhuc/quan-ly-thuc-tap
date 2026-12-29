@@ -347,11 +347,19 @@
 
       async exportAll() {
         const out = { app: 'quan-ly-thuc-tap-firebase', version: 1, savedAt: now() };
-        for (const table of ['batches', 'students', 'tasks', 'assignments', 'logs']) out[table] = rows(await T(table).get());
-        for (const table of LATER) out[table] = await whenReady(T(table).get().then(rows), table);
+        // Thiếu quyền ở bảng nào thì báo lỗi, không ghi bảng trống: file thiếu mà không ai biết còn tệ hơn không có file
+        for (const table of ['batches', 'students', 'tasks', 'assignments', 'logs', ...LATER]) out[table] = rows(await T(table).get());
         out.weeks = out.weeks.map(weekRow);
         out.comments = out.comments.map(commentRow);
         return JSON.stringify(out);
+      },
+      /** ops: danh sách từ TT.restorePlan. Đứt giữa chừng thì khôi phục lại lần nữa sẽ ghi tiếp phần còn thiếu. */
+      async writeRows(ops) {
+        const stamp = { weeks: 'submittedAt', comments: 'createdAt' }; // hai cột này là giờ máy chủ, không phải chuỗi
+        await commit(ops.map(([kind, table, id, data]) => {
+          const key = stamp[table];
+          return [kind, table, id, kind === 'set' && data[key] ? { ...data, [key]: firebase.firestore.Timestamp.fromDate(new Date(data[key])) } : data];
+        }));
       },
     });
   }

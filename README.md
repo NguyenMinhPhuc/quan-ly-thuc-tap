@@ -56,6 +56,16 @@ Trang **Cài đặt** của Admin áp dụng cho mọi đợt và mọi máy:
 
 Tiêu chí của phiếu đánh giá đặt riêng cho từng đợt ở trang Kết quả. Với Firebase, trang này cần `firestore.rules` mới; chưa triển khai thì công cụ chạy bằng thông số mặc định.
 
+## Sao lưu và khôi phục
+
+Trang **Sao lưu** của Admin (nhóm Thiết lập):
+
+1. **Tải file sao lưu** lấy về một file `.json` gồm mọi đợt và thông số cài đặt. Mật khẩu do Firebase giữ nên không có trong file.
+2. **Chọn file sao lưu** để khôi phục. Công cụ cho xem trước, chọn từng đợt, rồi tự tải về bản dữ liệu hiện tại trước khi ghi.
+3. Mục có trong file trở về bản lúc sao lưu. Mục phát sinh sau đó được giữ, trừ khi bạn chọn xóa.
+
+Đứt mạng giữa chừng thì khôi phục lại bằng đúng file đó, công cụ ghi tiếp phần còn thiếu. Khôi phục nhật ký và hỏi đáp trên Firebase cần `firestore.rules` mới.
+
 ## Vai trò và tách việc
 
 1. Mục **Vai trò**: bấm vào ô để gán vai trò cho từng bạn. Nếu file danh sách có cột **Vai trò** (nhiều vai trò cách nhau bằng dấu phẩy) thì công cụ gán sẵn.
@@ -119,6 +129,7 @@ Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí).
 | `js/team.js`, `js/views-team.js` | Vai trò, mẫu và cách tách việc |
 | `js/report.js`, `js/views-report.js` | Mẫu báo cáo, điểm AI, che thông tin cá nhân |
 | `js/settings.js`, `js/views-settings.js` | Thông số hệ thống và trang Cài đặt |
+| `js/backup.js` | Đọc file sao lưu, so với dữ liệu hiện có, trang Sao lưu |
 | `js/ai.js` | Gọi Gemini qua Firebase AI Logic |
 | `js/store-local.js`, `js/store-firebase.js` | Hai nơi lưu, cùng một bộ hàm |
 | `js/views-admin.js`, `js/views-student.js`, `js/charts.js`, `js/ui.js` | Giao diện |

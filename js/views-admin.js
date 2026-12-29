@@ -194,9 +194,7 @@
       ${drop()}
       ${state.batches.length ? html`<div class="table-wrap"><table><thead><tr><th>Đợt</th><th>Bắt đầu</th><th>Kết thúc</th><th></th></tr></thead><tbody>
         ${state.batches.map((b) => html`<tr><td><button class="link" data-act="batch-open" data-id="${b.id}">${b.name}</button></td><td>${fmtDate(b.start) || '–'}</td><td>${fmtDate(b.end) || '–'}</td>
-        <td class="num"><button class="link quiet" data-act="import" data-batch="${b.id}">Cập nhật danh sách</button> <button class="link quiet" data-act="batch-edit" data-id="${b.id}">Sửa</button> <button class="link quiet" data-act="batch-delete" data-id="${b.id}">Xóa</button></td></tr>`)}</tbody></table></div>` : html`<p class="muted">Chưa có đợt nào. Chép file danh sách vào khung trên để tạo đợt đầu tiên.</p>`}
-      <section class="block"><h2>Sao lưu</h2><p class="muted">File sao lưu chứa thông tin cá nhân của sinh viên, đừng đưa lên GitHub.</p>
-        <p class="actions"><button data-act="backup">Tải file sao lưu</button>${TT.store.restoreAll ? html`<button data-act="restore">Khôi phục từ file</button>` : ''}</p></section>`;
+        <td class="num"><button class="link quiet" data-act="import" data-batch="${b.id}">Cập nhật danh sách</button> <button class="link quiet" data-act="batch-edit" data-id="${b.id}">Sửa</button> <button class="link quiet" data-act="batch-delete" data-id="${b.id}">Xóa</button></td></tr>`)}</tbody></table></div>` : html`<p class="muted">Chưa có đợt nào. Chép file danh sách vào khung trên để tạo đợt đầu tiên.</p>`}`;
   }
 
   function importForm(roster, batch) {
@@ -216,7 +214,7 @@
       ['theo-doi', 'Theo dõi', 'Hằng ngày'], ['canh-bao', 'Cảnh báo', 'Hằng ngày'], ['nhat-ky', 'Nhật ký tuần', 'Hằng ngày'], ['lich-gap', 'Lịch gặp', 'Hằng ngày'],
       ['cong-viec', 'Công việc', 'Giao việc'], ['vai-tro', 'Vai trò', 'Giao việc'],
       ['ket-qua', 'Kết quả', 'Tổng kết'], ['thong-ke', 'Thống kê', 'Tổng kết'],
-      ['sinh-vien', 'Sinh viên', 'Thiết lập'], ['dot', 'Đợt thực tập', 'Thiết lập'], ['cai-dat', 'Cài đặt', 'Thiết lập'],
+      ['sinh-vien', 'Sinh viên', 'Thiết lập'], ['dot', 'Đợt thực tập', 'Thiết lập'], ['sao-luu', 'Sao lưu', 'Thiết lập'], ['cai-dat', 'Cài đặt', 'Thiết lập'],
     ],
     views: { 'theo-doi': tracking, 'canh-bao': follow.alertsPage, 'nhat-ky': follow.weeksPage, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'lich-gap': (data) => TT.connectViews.meetingsPage(data), 'ket-qua': follow.results, 'thong-ke': statistics },
     batches, studentDetail, taskForm, reviewForm, importForm, logList,

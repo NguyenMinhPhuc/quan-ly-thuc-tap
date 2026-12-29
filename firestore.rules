@@ -103,8 +103,10 @@ service cloud.firestore {
     function validComment(data) {
       return data.keys().hasOnly(['batchId', 'assignmentId', 'taskId', 'mssv', 'email', 'by', 'text', 'createdAt'])
         && text(data.assignmentId, 80)
-        && text(data.text, 5000) && data.text.size() > 0
-        && data.createdAt == request.time;
+        && text(data.text, 5000) && data.text.size() > 0;
+    }
+    function pastTime(value) {
+      return value is timestamp && value <= request.time;
     }
     function ofAssignment(data, a) {
       return data.batchId == a.batchId && data.taskId == a.taskId && data.mssv == a.mssv && data.email == a.email;
@@ -154,9 +156,8 @@ service cloud.firestore {
         && request.resource.data.email == myEmail()
         && get(/databases/$(database)/documents/students/$(request.resource.data.batchId + '_' + request.resource.data.mssv)).data.email == myEmail();
       allow delete: if mine() || isAdmin();
-      // Admin chỉ sửa email khi email trong danh sách thay đổi
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']);
+      // Admin ghi khi khôi phục từ file sao lưu, và sửa email khi danh sách thay đổi
+      allow create, update: if isAdmin() && validLog(request.resource.data);
     }
 
     match /weeks/{id} {
@@ -167,11 +168,15 @@ service cloud.firestore {
         && request.resource.data.submittedAt == request.time
         && request.resource.data.email == myEmail()
         && get(/databases/$(database)/documents/students/$(request.resource.data.batchId + '_' + request.resource.data.mssv)).data.email == myEmail();
-      // Sinh viên sửa nội dung, không đổi được ngày nộp; Admin chỉ sửa email khi danh sách thay đổi
-      allow update: if (mine()
-          && validWeek(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'issue', 'next', 'hours']))
-        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']));
+      // Sinh viên sửa nội dung, không đổi được ngày nộp
+      allow update: if mine()
+        && validWeek(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'issue', 'next', 'hours']);
+      // Admin ghi khi khôi phục từ file sao lưu, và sửa email khi danh sách thay đổi
+      allow create, update: if isAdmin()
+        && validWeek(request.resource.data)
+        && id == request.resource.data.batchId + '_' + request.resource.data.mssv + '_' + request.resource.data.week
+        && pastTime(request.resource.data.submittedAt);
       allow delete: if isAdmin();
     }
 
@@ -180,10 +185,15 @@ service cloud.firestore {
       allow read: if mine() || isAdmin();
       allow create: if signedIn()
         && validComment(request.resource.data)
+        && request.resource.data.createdAt == request.time
         && ofAssignment(request.resource.data, get(/databases/$(database)/documents/assignments/$(request.resource.data.assignmentId)).data)
         && ((request.resource.data.by == 'student' && request.resource.data.email == myEmail())
           || (request.resource.data.by == 'teacher' && isAdmin()));
-      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']);
+      // Admin ghi lại tin cũ khi khôi phục từ file sao lưu, và sửa email khi danh sách thay đổi
+      allow create, update: if isAdmin()
+        && validComment(request.resource.data)
+        && request.resource.data.by in ['student', 'teacher']
+        && pastTime(request.resource.data.createdAt);
       allow delete: if isAdmin();
     }
 
