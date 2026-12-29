@@ -76,7 +76,7 @@
 
     /** Quy tắc Firestore bản cũ chưa có các bảng thêm sau: coi như bảng trống để phần còn lại của trang vẫn chạy.
         off ghi lại các bảng chưa dùng được. */
-    const LATER = ['weeks', 'comments', 'meetings', 'attendance'];
+    const LATER = ['weeks', 'comments', 'meetings', 'attendance', 'settings'];
     const whenReady = (promise, table, off) => promise.catch((e) => {
       if (e.code !== 'permission-denied' || !LATER.includes(table)) throw e;
       off?.add(table);
@@ -263,7 +263,8 @@
 
       async submitWork(id, input) {
         const ref = T('assignments').doc(id);
-        const { history, ...fields } = check.work(input, (await ref.get()).data());
+        const old = (await ref.get()).data();
+        const { history, ...fields } = check.work(input, old, (await T('tasks').doc(old.taskId).get()).data());
         if (!history) return ref.update(fields);
         try { await ref.update({ ...fields, history }); } catch (e) {
           // Quy tắc bản cũ chưa cho ghi history: vẫn phải nộp lại được, chỉ là chưa giữ bản trước
@@ -330,6 +331,19 @@
         const row = (await ref.get()).data();
         await ref.update(check.reply(input, (await T('meetings').doc(row.meetingId).get()).data(), row));
       },
+
+      /** Thông số hệ thống ở settings/app (ai đăng nhập cũng đọc được) và settings/ai (chỉ Admin). */
+      async loadSettings() {
+        const ids = (await isAdmin()) ? ['app', 'ai'] : ['app'];
+        try {
+          const docs = await Promise.all(ids.map((id) => T('settings').doc(id).get()));
+          return Object.fromEntries(docs.filter((d) => d.exists).map((d) => [d.id, d.data()]));
+        } catch (e) {
+          if (e.code === 'permission-denied') return { off: true }; // quy tắc bản cũ: chạy bằng thông số mặc định
+          throw e;
+        }
+      },
+      async saveSettings(input) { await commit(Object.entries(check.settings(input)).map(([id, row]) => ['set', 'settings', id, row])); },
 
       async exportAll() {
         const out = { app: 'quan-ly-thuc-tap-firebase', version: 1, savedAt: now() };

@@ -1,0 +1,73 @@
+/* Thông số hệ thống Admin chỉnh ở trang Cài đặt, dùng chung cho mọi máy.
+   "app" ai đăng nhập cũng đọc được; "ai" chỉ Admin đọc, vì có yêu cầu chấm bài.
+   Nơi khác đọc TT.settings ngay lúc cần dùng, đừng chép ra hằng số lúc nạp trang. */
+(function (TT) {
+  'use strict';
+  const { clean, check } = TT;
+  const { fail } = check;
+
+  const DEFAULTS = {
+    app: {
+      name: 'Sổ thực tập',
+      grades: [9, 8, 7, 5], // điểm thấp nhất của từng loại trong TT.GRADES, trừ loại cuối
+      dueDays: 14, redueDays: 3, allowLate: true,
+      report: TT.DEFAULT_REPORT,
+      // "soon" là nên nhắc, "now" là cần liên hệ ngay. Tính bằng ngày, trừ khi ghi khác ở trang Cài đặt
+      limits: { dueSoon: 2, quietSoon: 7, quietNow: 14, overdueNow: 7, overdueTasksNow: 2, weeksNow: 2, absentNow: 2, lowScore: 5 },
+    },
+    ai: { model: window.TT_FIREBASE?.ai?.model || 'gemini-3.8-flash', auto: true, pass: 5, splitNote: '', gradeNote: '' },
+  };
+  /** Các mẫu Gemini dùng được ở gói miễn phí. */
+  const MODELS = { 'gemini-3.8-flash': 'Gemini 3.8 Flash (kỹ hơn)', 'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite (nhanh, nhẹ hơn)' };
+
+  /** saved có thể thiếu phần chưa lưu lần nào; off là nơi lưu chưa nhận trang Cài đặt. */
+  function useSettings(saved) {
+    const app = { ...DEFAULTS.app, ...saved?.app };
+    app.limits = { ...DEFAULTS.app.limits, ...saved?.app?.limits };
+    TT.settings = { app, ai: { ...DEFAULTS.ai, ...saved?.ai }, off: Boolean(saved?.off) };
+  }
+
+  const number = (value, label, min, max, whole = true) => {
+    const n = Number(String(value ?? '').trim().replace(',', '.'));
+    if (clean(value) === '' || !(n >= min && n <= max) || (whole && !Number.isInteger(n))) fail(`${label} phải là số${whole ? ' nguyên' : ''} từ ${min} đến ${max}.`);
+    return n;
+  };
+  const note = (value, label) => {
+    const text = String(value || '').trim();
+    if (text.length > 2000) fail(`${label} không quá 2.000 ký tự.`);
+    return text;
+  };
+
+  check.settings = ({ app, ai }) => {
+    const name = clean(app.name);
+    if (!name || name.length > 40) fail('Tên công cụ cần từ 1 đến 40 ký tự.');
+    const grades = app.grades.map((g, i) => number(g, `Điểm loại ${TT.GRADES[i]}`, 0.1, 10, false));
+    if (grades.some((g, i) => i && g >= grades[i - 1])) fail('Điểm xếp loại phải giảm dần từ Xuất sắc đến Trung bình.');
+    const l = app.limits;
+    const limits = {
+      dueSoon: number(l.dueSoon, 'Số ngày trước hạn', 0, 30),
+      quietSoon: number(l.quietSoon, 'Số ngày không cập nhật để nhắc', 1, 90),
+      quietNow: number(l.quietNow, 'Số ngày không cập nhật để liên hệ', 1, 90),
+      overdueNow: number(l.overdueNow, 'Số ngày quá hạn', 0, 90),
+      overdueTasksNow: number(l.overdueTasksNow, 'Số việc quá hạn', 1, 20),
+      weeksNow: number(l.weeksNow, 'Số nhật ký tuần thiếu', 1, 20),
+      absentNow: number(l.absentNow, 'Số buổi vắng', 1, 20),
+      lowScore: number(l.lowScore, 'Điểm trung bình thấp', 0, 10, false),
+    };
+    if (limits.quietNow < limits.quietSoon) fail('Số ngày không cập nhật để liên hệ ngay không được ít hơn số ngày để nhắc.');
+    if (!clean(ai.model)) fail('Hãy chọn mẫu AI.');
+    return {
+      app: {
+        name, grades, limits, allowLate: Boolean(app.allowLate), report: check.report(app.report),
+        dueDays: number(app.dueDays, 'Số ngày làm mặc định', 1, 365), redueDays: number(app.redueDays, 'Số ngày sửa bài', 1, 90),
+      },
+      ai: {
+        model: clean(ai.model), auto: Boolean(ai.auto), pass: number(ai.pass, 'Điểm duyệt nhanh', 0, 10, false),
+        splitNote: note(ai.splitNote, 'Yêu cầu khi tách việc'), gradeNote: note(ai.gradeNote, 'Yêu cầu khi chấm bài'),
+      },
+    };
+  };
+
+  Object.assign(TT, { DEFAULTS, MODELS, useSettings });
+  useSettings();
+})(window.TT);

@@ -13,6 +13,8 @@ rules_version = '2';
 // weeks/{batchId_mssv_thứ Hai} batchId, mssv, email, week, done, issue, next, hours, submittedAt (giờ máy chủ)
 // comments/{id ngẫu nhiên}     batchId, assignmentId, taskId, mssv, email, by (teacher hoặc student), text, createdAt (giờ máy chủ)
 // meetings/{id ngẫu nhiên}     batchId, title, date, start, end, place, note, forAll, createdAt, changedAt, cancelledAt
+// settings/app                 thông số hệ thống mọi người đăng nhập đều đọc: name, grades, limits, dueDays, redueDays, allowLate, report
+// settings/ai                  thông số AI, chỉ Admin đọc: model, auto, pass, splitNote, gradeNote
 // attendance/{meetingId_mssv}  batchId, meetingId, mssv, email, status (Admin điểm danh), reply, reason, repliedAt (sinh viên trả lời)
 //
 // Sinh viên được nhận ra bằng email đã xác minh. Mọi thứ không được cho phép bên dưới đều bị từ chối.
@@ -68,17 +70,30 @@ service cloud.firestore {
         && isoTime(data.createdAt);
     }
 
-    // Tuần gọi tên bằng ngày thứ Hai, không ghi trước cho tuần chưa bắt đầu (chừa một ngày vì lệch múi giờ)
-    function monday(week) {
-      return timestamp.date(int(week.split('-')[0]), int(week.split('-')[1]), int(week.split('-')[2]));
+    // 0 giờ UTC của ngày viết dạng năm-tháng-ngày
+    function day(iso) {
+      return timestamp.date(int(iso.split('-')[0]), int(iso.split('-')[1]), int(iso.split('-')[2]));
     }
+    // Khi trang Cài đặt không cho nộp trễ, bài khóa lúc hết ngày hạn theo giờ Việt Nam (17 giờ UTC).
+    // Bài trả lại để sửa chỉ khóa theo hạn nộp lại. Cùng cách tính với isLocked trong js/model.js.
+    function notPast(due) {
+      return due == '' || request.time < day(due) + duration.value(17, 'h');
+    }
+    function onTime(a) {
+      return !exists(/databases/$(database)/documents/settings/app)
+        || get(/databases/$(database)/documents/settings/app).data.get('allowLate', true)
+        || notPast(a.get('redue', '') != '' || a.status == 'revise'
+          ? a.get('redue', '')
+          : get(/databases/$(database)/documents/tasks/$(a.taskId)).data.get('due', ''));
+    }
+    // Tuần gọi tên bằng ngày thứ Hai, không ghi trước cho tuần chưa bắt đầu (chừa một ngày vì lệch múi giờ)
     function validWeek(data) {
       return data.keys().hasOnly(['batchId', 'mssv', 'email', 'week', 'done', 'issue', 'next', 'hours', 'submittedAt'])
         && data.keys().hasAll(['batchId', 'mssv', 'email', 'week', 'done', 'issue', 'next', 'hours', 'submittedAt'])
         && text(data.batchId, 40) && text(data.mssv, 30)
         && data.week is string && data.week.matches('^\\d{4}-\\d{2}-\\d{2}$')
-        && monday(data.week).dayOfWeek() == 1
-        && monday(data.week) <= request.time + duration.value(1, 'd')
+        && day(data.week).dayOfWeek() == 1
+        && day(data.week) <= request.time + duration.value(1, 'd')
         && data.hours is number && data.hours >= 0 && data.hours <= 168
         && text(data.done, 10000) && data.done.size() > 0
         && text(data.next, 10000) && data.next.size() > 0
@@ -97,6 +112,11 @@ service cloud.firestore {
 
     match /admins/{email} {
       allow get: if signedIn() && email == myEmail();
+    }
+
+    match /settings/{id} {
+      allow get: if (id == 'app' && signedIn()) || isAdmin();
+      allow list, write: if isAdmin();
     }
 
     // Không chứa thông tin cá nhân; id ngẫu nhiên và chỉ Admin được liệt kê
@@ -123,6 +143,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result', 'link', 'submittedAt', 'history'])
         && validWork(request.resource.data)
         && keepsHistory(resource.data, request.resource.data)
+        && onTime(resource.data)
       );
     }
 

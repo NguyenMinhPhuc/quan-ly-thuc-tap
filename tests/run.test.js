@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 globalThis.window = globalThis;
-for (const f of ['util', 'xlsx', 'roster', 'xlsx-write', 'model', 'followup', 'connect', 'team', 'report']) {
+for (const f of ['util', 'xlsx', 'roster', 'xlsx-write', 'model', 'followup', 'connect', 'team', 'report', 'settings']) {
   (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'));
 }
 const TT = globalThis.TT;
@@ -292,4 +292,42 @@ test('thông báo: đúng người, đúng thời điểm, mới nhất trước
   data.comments.push({ ...data.comments[0], by: 'teacher', createdAt: T('07') });
   assert.equal(TT.openQuestions(data).length, 0);
   assert.equal(TT.news(data, 'student', now)[1].title, 'Giảng viên nhắn trong: A');
+});
+
+test('cài đặt: thiếu thì dùng mặc định, sai thì báo, đổi xong áp dụng ngay', () => {
+  const { app, ai } = TT.DEFAULTS;
+  assert.deepEqual(TT.check.settings(TT.DEFAULTS), TT.DEFAULTS);
+  TT.useSettings({ app: { limits: { quietSoon: 3 } } });
+  assert.equal(TT.settings.app.limits.quietNow, 14);
+  assert.equal(TT.settings.app.limits.quietSoon, 3);
+  assert.equal(TT.settings.ai.auto, true);
+  assert.throws(() => TT.check.settings({ app: { ...app, grades: ['9', '9', '7', '5'] }, ai }), /giảm dần/);
+  assert.throws(() => TT.check.settings({ app: { ...app, dueDays: '' }, ai }), /Số ngày làm/);
+  assert.throws(() => TT.check.settings({ app: { ...app, dueDays: '1,5' }, ai }), /số nguyên/);
+  assert.throws(() => TT.check.settings({ app: { ...app, limits: { ...app.limits, quietNow: 3 } }, ai }), /không được ít hơn/);
+  const saved = TT.check.settings({ app: { ...app, grades: ['9,5', '8,5', '7', '4'] }, ai: { ...ai, pass: '6,5' } });
+  TT.useSettings(saved);
+  assert.equal(TT.grade(9.2), 'Giỏi');
+  assert.equal(TT.grade(4), 'Trung bình');
+  assert.equal(TT.grade(0), 'Không đạt');
+  const waiting = (score) => ({ status: 'submitted', submittedAt: 't', ai: { submittedAt: 't', score, warning: '' } });
+  assert.equal(TT.canApprove(waiting(6)), false);
+  assert.equal(TT.canApprove(waiting(6.5)), true);
+  TT.useSettings();
+  assert.equal(TT.grade(9.2), 'Xuất sắc');
+});
+
+test('khóa nộp trễ: tính theo hạn nộp lại, bài trả lại không có hạn thì vẫn nộp được', () => {
+  const task = { due: '2020-01-10' };
+  const late = { status: 'doing', submittedAt: '' };
+  const input = { status: 'submitted', result: 'x', link: '' };
+  assert.equal(TT.isLocked(late, task), false);
+  TT.useSettings({ app: { allowLate: false } });
+  assert.throws(() => TT.check.work(input, late, task), /hết hạn/);
+  assert.equal(TT.isLocked(late, task, '2020-01-10'), false);
+  assert.equal(TT.isLocked(late, { due: '' }), false);
+  assert.equal(TT.isLocked({ status: 'revise' }, task), false);
+  assert.equal(TT.isLocked({ status: 'revise', redue: '2020-01-12' }, task, '2020-01-13'), true);
+  assert.equal(TT.isLocked({ status: 'submitted', redue: '2020-01-12' }, task, '2020-01-12'), false);
+  TT.useSettings();
 });

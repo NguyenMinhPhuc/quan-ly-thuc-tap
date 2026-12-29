@@ -127,7 +127,7 @@
       <label>Mô tả, yêu cầu cần nộp<textarea name="desc" rows="4">${task.desc}</textarea></label>
       <div class="grid2"><label>Hạn nộp<input name="due" type="date" value="${task.due}"></label>
       <label>Hệ số<input name="weight" type="number" min="0.5" step="0.5" value="${task.weight || 1}"></label></div>
-      ${TT.reportViews.editor(task.id ? task.report || [] : TT.DEFAULT_REPORT)}
+      ${TT.reportViews.editor(task.id ? task.report || [] : TT.settings.app.report)}
       <fieldset><legend>Giao cho</legend>
         <label class="check"><input type="checkbox" name="forAll" ${all ? html`checked` : ''}> Cả đợt, kể cả bạn được thêm sau</label>
         <div class="pick" ${all ? html`hidden` : ''}>${data.students.map((s) => html`<label class="check"><input type="checkbox" name="mssv" value="${s.mssv}" ${chosen.has(s.mssv) ? html`checked` : ''}> ${fullName(s)} <span class="muted">${s.class}</span></label>`)}</div>
@@ -136,10 +136,10 @@
 
   function reviewForm(a, task, student, data) {
     const ai = TT.aiGrade(a);
-    const status = ai ? (ai.score >= 5 ? 'done' : 'revise') : a.status === 'submitted' ? 'done' : a.status;
+    const status = ai ? (ai.score >= TT.settings.ai.pass ? 'done' : 'revise') : a.status === 'submitted' ? 'done' : a.status;
     const old = TT.staleReview(a) ? { score: null, feedback: '' } : a;
-    // Gợi ý thêm 3 ngày để sửa, trừ khi hạn cũ còn xa hơn; bài đang chờ sửa thì giữ hạn đã đặt
-    const later = TT.addDays(TT.today(), 3);
+    // Gợi ý thêm vài ngày để sửa (số ngày ở trang Cài đặt), trừ khi hạn cũ còn xa hơn; bài đang chờ sửa thì giữ hạn đã đặt
+    const later = TT.addDays(TT.today(), TT.settings.app.redueDays);
     const redue = a.status === 'revise' ? a.redue || '' : task.due > later ? task.due : later;
     return html`<div class="review"><div>
       <p><strong>${fullName(student)}</strong> <span class="muted">${student.mssv}, ${student.class}</span></p>
@@ -160,7 +160,7 @@
   const figure = (n, digits = 0, unit = '') => (TT.hasScore(n) ? html`<dd data-count="${n}" data-digits="${digits}" data-unit="${unit}">${fmtNum(n, digits)}${unit}</dd>` : html`<dd>–</dd>`);
   function statistics(data, state) {
     const st = TT.batchStats(data);
-    const grades = TT.GRADES.map(([, label]) => ({ label, value: st.rows.filter((r) => r.grade === label).length }));
+    const grades = TT.GRADES.map((label) => ({ label, value: st.rows.filter((r) => r.grade === label).length }));
     const roleRows = TT.team(data.batch).roles.map((r) => {
       const ids = new Set(data.tasks.filter((t) => t.role === r.id).map((t) => t.id));
       const count = { todo: 0, doing: 0, submitted: 0, revise: 0, done: 0 };
@@ -211,7 +211,13 @@
   }
 
   TT.admin = {
-    nav: [['theo-doi', 'Theo dõi'], ['canh-bao', 'Cảnh báo'], ['nhat-ky', 'Nhật ký tuần'], ['sinh-vien', 'Sinh viên'], ['vai-tro', 'Vai trò'], ['cong-viec', 'Công việc'], ['lich-gap', 'Lịch gặp'], ['ket-qua', 'Kết quả'], ['thong-ke', 'Thống kê'], ['dot', 'Đợt thực tập']],
+    // Mục cùng nhóm phải đứng liền nhau
+    nav: [
+      ['theo-doi', 'Theo dõi', 'Hằng ngày'], ['canh-bao', 'Cảnh báo', 'Hằng ngày'], ['nhat-ky', 'Nhật ký tuần', 'Hằng ngày'], ['lich-gap', 'Lịch gặp', 'Hằng ngày'],
+      ['cong-viec', 'Công việc', 'Giao việc'], ['vai-tro', 'Vai trò', 'Giao việc'],
+      ['ket-qua', 'Kết quả', 'Tổng kết'], ['thong-ke', 'Thống kê', 'Tổng kết'],
+      ['sinh-vien', 'Sinh viên', 'Thiết lập'], ['dot', 'Đợt thực tập', 'Thiết lập'], ['cai-dat', 'Cài đặt', 'Thiết lập'],
+    ],
     views: { 'theo-doi': tracking, 'canh-bao': follow.alertsPage, 'nhat-ky': follow.weeksPage, 'sinh-vien': students, 'vai-tro': (data) => TT.teamViews.page(data), 'cong-viec': tasks, 'lich-gap': (data) => TT.connectViews.meetingsPage(data), 'ket-qua': follow.results, 'thong-ke': statistics },
     batches, studentDetail, taskForm, reviewForm, importForm, logList,
   };
