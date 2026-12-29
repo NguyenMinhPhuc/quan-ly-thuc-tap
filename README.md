@@ -128,6 +128,8 @@ Dùng Gemini qua Firebase AI Logic (Gemini Developer API, có gói miễn phí).
 
 Chạy kiểm thử: `node --test tests/*.test.js`
 
+Sau khi sửa file trong `css/` hoặc `js/`, chạy `node tests/stamp.js` để trình duyệt của người dùng tự lấy bản mới (kiểm thử sẽ báo nếu quên).
+
 Thử với Firebase giả lập: `npx firebase-tools emulators:start --project demo-tt`, rồi đặt trong `js/config.js` (đừng commit): `{ apiKey: 'fake', projectId: 'demo-tt', emulators: { auth: '127.0.0.1:9099', firestore: '127.0.0.1:8080' } }`.
 
 Phông chữ Be Vietnam Pro và Playwrite VN (SIL OFL, xem `fonts/LICENSE`, `fonts/LICENSE-playwrite-vn`). Thư viện Firebase JS SDK 13.5.1 (Apache 2.0) nằm trong `vendor/firebase`.

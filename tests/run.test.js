@@ -331,3 +331,8 @@ test('khóa nộp trễ: tính theo hạn nộp lại, bài trả lại không c
   assert.equal(TT.isLocked({ status: 'submitted', redue: '2020-01-12' }, task, '2020-01-12'), false);
   TT.useSettings();
 });
+
+test('index.html mang dấu mới nhất của css và js (chạy "node tests/stamp.js" nếu sai)', () => {
+  const { stamp, page } = require('./stamp.js');
+  assert.equal(page(), stamp(page()));
+});
