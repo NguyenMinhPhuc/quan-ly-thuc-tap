@@ -30,7 +30,8 @@
           <div class="set-row">${app.grades.map((g, i) => num('grade', TT.GRADES[i], g, 'trở lên'))}</div><div data-ruler>${ruler(app.grades)}</div>`)}
         ${section('Hạn nộp', 'Số ngày chỉ là gợi ý khi giao việc, bạn vẫn sửa được từng hạn.', html`
           <div class="set-row">${num('dueDays', 'Hạn khi giao việc', app.dueDays, 'ngày')}${num('redueDays', 'Hạn sửa bài khi trả lại', app.redueDays, 'ngày')}</div>
-          ${check('allowLate', 'Cho nộp trễ', app.allowLate, 'Bỏ chọn thì qua hết ngày hạn là khóa nộp. Muốn mở lại cho một bạn, chấm "Cần sửa" kèm hạn nộp lại.')}`)}
+          ${check('allowLate', 'Cho nộp trễ', app.allowLate, 'Bỏ chọn thì qua hết ngày hạn là khóa nộp. Muốn mở lại cho một bạn, chấm "Cần sửa" kèm hạn nộp lại.')}
+          ${check('missedZero', 'Quá hạn mà chưa nộp thì tính 0 điểm', app.missedZero, 'Áp dụng khi tổng hợp điểm cả kỳ. Nộp trễ rồi được chấm thì lấy điểm chấm. Bỏ chọn thì việc chưa nộp không ảnh hưởng tới điểm.')}`)}
         ${section('Mẫu báo cáo mặc định', 'Điền sẵn khi giao việc mới. Việc đã giao giữ nguyên mẫu của nó.', TT.reportViews.editor(app.report, true))}
         ${section('Cảnh báo', html`Khi nào một bạn hiện ở trang <a href="#/canh-bao">Cảnh báo</a>.`, html`
           <h3>Cần liên hệ ngay</h3><div class="set-row">
@@ -77,7 +78,7 @@
 
   const read = (f, form) => ({
     app: {
-      name: f.get('name'), color: pickedColor(f), grades: f.getAll('grade'), dueDays: f.get('dueDays'), redueDays: f.get('redueDays'), allowLate: f.has('allowLate'),
+      name: f.get('name'), color: pickedColor(f), grades: f.getAll('grade'), dueDays: f.get('dueDays'), redueDays: f.get('redueDays'), allowLate: f.has('allowLate'), missedZero: f.has('missedZero'),
       report: TT.reportViews.read(form), limits: Object.fromEntries(Object.keys(TT.DEFAULTS.app.limits).map((k) => [k, f.get(k)])),
     },
     ai: { model: f.get('model'), auto: f.has('auto'), pass: f.get('pass'), splitNote: f.get('splitNote'), gradeNote: f.get('gradeNote') },

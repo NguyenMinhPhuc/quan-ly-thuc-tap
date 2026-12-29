@@ -214,6 +214,7 @@ test('cảnh báo: mức độ theo ngưỡng, bạn theo kịp thì không có'
 test('phiếu đánh giá: tổng theo trọng số khi đủ tiêu chí, trước đó là tạm tính', () => {
   const assignments = [{ taskId: 'a', mssv: '1', status: 'done', score: 8, submittedAt: '' }];
   const data = base({ assignments, weeks: [wk('2027-01-04')] });
+  data.batch.criteria = TT.PRESETS[2].list;
   const s = data.students[0];
   const part = TT.summarize(s, data, '2027-01-18');
   assert.equal(part.provisional, true);
@@ -424,6 +425,23 @@ test('thống kê theo tuần: không cộng trùng giờ, tính cả lần nộ
   assert.equal(TT.statsViews.timeline(data.batch, '2027-01-31').pct, 50);
   assert.equal(TT.statsViews.timeline(data.batch, '2027-03-01').pct, 100);
   assert.equal(TT.statsViews.timeline({ start: '', end: '' }), null);
+});
+
+test('điểm cả kỳ: tự tổng hợp từ báo cáo, tạm tính khi còn việc chờ điểm', () => {
+  const tasks = [{ id: 'a', due: '2027-01-10', weight: 2 }, { id: 'b', due: '2027-01-20', weight: 1 }, { id: 'c', due: '2027-01-15', weight: 1 }];
+  const one = (b, c, today) => { const data = base({ tasks, assignments: [{ taskId: 'a', mssv: '1', status: 'done', score: 8, submittedAt: '2027-01-09T03:00:00.000Z' }, { taskId: 'b', mssv: '1', submittedAt: '', ...b }, { taskId: 'c', mssv: '1', submittedAt: '', ...c }] }); return TT.summarize(data.students[0], data, today); };
+  const pick = (r) => [r.final, r.provisional, r.scored, r.missed, r.waiting];
+  const done = { status: 'done', score: 5, submittedAt: '2027-01-14T03:00:00.000Z' }, todo = { status: 'todo' };
+  assert.deepEqual(pick(one(done, done, '2027-01-18')), [6.5, false, 3, 0, 0]); // (8*2+5+5)/4
+  assert.deepEqual(pick(one(todo, todo, '2027-01-18')), [8, true, 1, 0, 2]);
+  assert.deepEqual(pick(one(todo, todo, '2027-04-01')), [8, false, 1, 0, 0]);
+  assert.deepEqual(pick(one(todo, { status: 'submitted', submittedAt: '2027-01-14T03:00:00.000Z' }, '2027-04-01')), [8, true, 1, 0, 1]);
+  TT.settings.app.missedZero = true;
+  try {
+    assert.deepEqual(pick(one(todo, todo, '2027-01-18')), [5.33, true, 1, 1, 1]); // việc c quá hạn, việc b chưa tới hạn
+    assert.deepEqual(pick(one(done, { ...done, submittedAt: '2027-01-17T03:00:00.000Z' }, '2027-01-18')), [6.5, false, 3, 0, 0]);
+  } finally { TT.settings.app.missedZero = false; }
+  for (const p of TT.PRESETS) assert.equal(TT.check.criteria(p.list).length, p.list.length);
 });
 
 test('AI: mẫu của dịch vụ cũ được đổi về mẫu mặc định, khóa phải đúng dạng', () => {

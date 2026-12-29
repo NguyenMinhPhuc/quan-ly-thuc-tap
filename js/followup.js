@@ -106,12 +106,15 @@
   /* ---------- Đánh giá cuối đợt ---------- */
   /** Nguồn điểm: tasks, journal và attendance tự tính được, manual thì giảng viên nhập. */
   const SOURCES = { manual: 'Giảng viên nhập', tasks: 'Tự tính từ điểm các việc', journal: 'Tự tính từ nhật ký tuần', attendance: 'Tự tính từ điểm danh' };
-  const CRITERIA = [
-    { id: 'work', name: 'Kết quả công việc', weight: 60, source: 'tasks' },
-    { id: 'journal', name: 'Nhật ký tuần', weight: 10, source: 'journal' },
-    { id: 'attitude', name: 'Thái độ và kỷ luật', weight: 15, source: 'manual' },
-    { id: 'skill', name: 'Kỹ năng làm việc và giao tiếp', weight: 15, source: 'manual' },
+  const work = (weight) => ({ id: 'work', name: 'Kết quả công việc', weight, source: 'tasks' });
+  const journal = { id: 'journal', name: 'Nhật ký tuần', weight: 10, source: 'journal' };
+  /** Bộ tiêu chí chọn nhanh. Bộ đầu là mặc định. */
+  const PRESETS = [
+    { name: 'Chỉ điểm báo cáo', list: [work(100)] },
+    { name: 'Báo cáo 90%, nhật ký 10%', list: [work(90), journal] },
+    { name: 'Thêm thái độ và kỹ năng', list: [work(60), journal, { id: 'attitude', name: 'Thái độ và kỷ luật', weight: 15, source: 'manual' }, { id: 'skill', name: 'Kỹ năng làm việc và giao tiếp', weight: 15, source: 'manual' }] },
   ];
+  const CRITERIA = PRESETS[0].list;
   const criteriaOf = (batch) => (batch?.criteria?.length ? batch.criteria : CRITERIA);
   const round = (n) => Math.round(n * 100) / 100;
 
@@ -142,18 +145,19 @@
     const sent = ended.filter((w) => have.has(w.id)).length;
     return { sent, needed: ended.length, score: ended.length ? round((sent / ended.length) * 10) : null };
   }
-  /** Điểm từng tiêu chí và tổng. Tổng chỉ có khi mọi tiêu chí đã có điểm. */
-  function evaluate(student, data, average, today = TT.today()) {
+  /** Điểm từng tiêu chí và tổng. Tổng có khi mọi tiêu chí đã có điểm; còn việc chờ điểm (waiting) thì vẫn là tạm tính. */
+  function evaluate(student, data, average, today = TT.today(), waiting = 0) {
     const auto = { tasks: average, journal: journalScore(student, data, today).score, attendance: TT.attendanceOf(student, data).score };
     const items = criteriaOf(data.batch).map((c) => {
       const typed = student.evaluation?.[c.id];
       const own = auto[c.source] ?? null;
       return { ...c, auto: own, typed: typed ?? null, score: hasScore(typed) ? Number(typed) : own };
     });
-    const complete = items.every((x) => x.score !== null);
+    const full = items.every((x) => x.score !== null);
+    const complete = full && !(waiting && items.some((x) => x.source === 'tasks' && x.typed === null));
     const weight = items.reduce((n, x) => n + x.weight, 0);
-    return { items, complete, total: complete ? round(items.reduce((n, x) => n + x.score * x.weight, 0) / weight) : null };
+    return { items, complete, total: full ? round(items.reduce((n, x) => n + x.score * x.weight, 0) / weight) : null };
   }
 
-  Object.assign(TT, { monday, weeksOf, weekId, weekLate, hoursOf, weekDraft, studentAlerts, alerts, SOURCES, criteriaOf, journalScore, evaluate });
+  Object.assign(TT, { monday, weeksOf, weekId, weekLate, hoursOf, weekDraft, studentAlerts, alerts, SOURCES, PRESETS, criteriaOf, journalScore, evaluate });
 })(window.TT);

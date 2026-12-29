@@ -106,7 +106,7 @@
         <label>Đơn vị thực tập<input name="company" value="${s.company}"></label>
         <label>Người liên hệ<input name="contact" value="${s.contact}"></label>
         <label>Tình trạng<select name="status">${options(ENROL, s.status)}</select></label>
-        <label>Điểm tổng kết<input name="finalScore" inputmode="decimal" value="${s.finalScore ?? ''}" placeholder="${r.evaluation.complete ? 'Theo phiếu ' + fmtNum(r.evaluation.total, 2) : r.average === null ? 'Chưa có điểm' : 'Tạm tính ' + fmtNum(r.average, 2)}"></label>
+        <label>Điểm tổng kết<input name="finalScore" inputmode="decimal" value="${s.finalScore ?? ''}" placeholder="${r.evaluation.complete ? 'Tự tính ' + fmtNum(r.evaluation.total, 2) : r.average === null ? 'Chưa có điểm' : 'Tạm tính ' + fmtNum(r.evaluation.total ?? r.average, 2)}"></label>
       </div>
       <label>Nhận xét chung<textarea name="finalNote" rows="2">${s.finalNote}</textarea></label>${TT.suggest.bar('final', s.id)}
       <h3>Công việc (${r.count.done}/${r.total} hoàn thành)</h3>
