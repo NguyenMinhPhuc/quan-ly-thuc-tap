@@ -35,32 +35,37 @@
     return after(a.history?.[0]?.submittedAt || a.submittedAt, task.due) || Boolean(a.history?.length && after(a.submittedAt, a.redue));
   };
 
-  /** Tổng hợp của một sinh viên trong đợt. Điểm trung bình có hệ số, chỉ tính việc đã chấm.
-      Điểm tổng kết: điểm nhập riêng, rồi tới phiếu đánh giá đã đủ tiêu chí, rồi tới điểm trung bình (tạm tính). */
+  /** Tổng hợp của một sinh viên trong đợt. Điểm trung bình có hệ số, tính việc đã chấm;
+      việc quá hạn mà chưa nộp lần nào tính 0 điểm nếu trang Cài đặt chọn vậy.
+      Điểm tổng kết: điểm nhập riêng, rồi tới tổng theo tiêu chí, rồi tới điểm trung bình (tạm tính). */
   function summarize(student, data, today = TT.today()) {
     const tasks = new Map(data.tasks.map((t) => [t.id, t]));
     const mine = data.assignments.filter((a) => a.mssv === student.mssv && tasks.has(a.taskId));
     const logs = data.logs.filter((l) => l.mssv === student.mssv);
     const weeks = (data.weeks || []).filter((w) => w.mssv === student.mssv);
     const count = { todo: 0, doing: 0, submitted: 0, revise: 0, done: 0 };
-    let sum = 0, weight = 0, overdue = 0, late = 0;
+    let sum = 0, weight = 0, overdue = 0, late = 0, scored = 0, missed = 0, waiting = 0;
+    const over = Boolean(data.batch?.end) && data.batch.end < today;
     for (const a of mine) {
       const t = tasks.get(a.taskId);
       count[a.status]++;
       if (isOverdue(a, t, today)) overdue++;
       if (isLateSubmit(a, t)) late++;
-      if (a.status === 'done' && hasScore(a.score)) {
+      const graded = a.status === 'done' && hasScore(a.score);
+      const zero = TT.settings.app.missedZero && isOverdue(a, t, today) && !a.submittedAt;
+      if (graded || zero) {
         const w = Number(t.weight) || 1;
-        sum += Number(a.score) * w;
+        sum += graded ? Number(a.score) * w : 0;
         weight += w;
-      }
+        if (graded) scored++; else missed++;
+      } else if (a.status === 'submitted' || (a.status !== 'done' && !over)) waiting++; // hết đợt thì chỉ còn chờ bài đã nộp
     }
     const average = weight ? Math.round((sum / weight) * 100) / 100 : null;
-    const evaluation = TT.evaluate(student, data, average, today);
+    const evaluation = TT.evaluate(student, data, average, today, waiting);
     const override = hasScore(student.finalScore);
     const final = override ? Number(student.finalScore) : evaluation.total ?? average;
     return {
-      student, count, total: mine.length, overdue, late, average, final, evaluation, override,
+      student, count, total: mine.length, overdue, late, scored, missed, waiting, average, final, evaluation, override,
       provisional: !override && !evaluation.complete && final !== null,
       grade: grade(final),
       hours: TT.hoursOf(logs, weeks),

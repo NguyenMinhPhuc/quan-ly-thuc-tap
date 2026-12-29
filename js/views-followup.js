@@ -105,13 +105,13 @@
     const criteria = TT.criteriaOf(data.batch);
     const ready = rows.filter((r) => !r.provisional && r.final !== null).length;
     return html`
-      <header class="page-head"><div><h1>Kết quả</h1><p>${ready}/${rows.length} bạn đã đánh giá xong${graded ? `, trung bình ${fmtNum(average, 2)}` : ''}</p></div>
+      <header class="page-head"><div><h1>Kết quả</h1><p>Điểm cả kỳ của ${data.batch.name}. ${ready}/${rows.length} bạn đã có điểm cuối${graded ? `, trung bình ${fmtNum(average, 2)}` : ''}</p></div>
         <div class="actions head"><button data-act="criteria-edit">Tiêu chí và trọng số</button><button class="primary" data-act="export-results">Tải bảng điểm (Excel)</button></div></header>
       <div class="table-wrap"><table><thead><tr><th>Sinh viên</th>${criteria.map((c) => html`<th class="num crit">${c.name}<small>${fmtNum(c.weight, 2)}%</small></th>`)}<th class="num">Tổng kết</th><th>Xếp loại</th><th></th></tr></thead>
-      <tbody>${rows.map((r) => html`<tr><td>${nameLink(r.student)}<small>${r.student.mssv}, ${r.student.class}</small></td>${r.evaluation.items.map((x) => html`<td class="num">${fmtNum(x.score, 2) || '–'}</td>`)}
+      <tbody>${rows.map((r) => html`<tr><td>${nameLink(r.student)}<small>${r.student.mssv}, ${r.student.class}</small></td>${r.evaluation.items.map((x) => html`<td class="num">${fmtNum(x.score, 2) || '–'}${x.source === 'tasks' && x.typed === null && r.total ? html`<small>${r.scored}/${r.total} việc có điểm${r.missed ? `, ${r.missed} việc tính 0` : ''}</small>` : ''}</td>`)}
         <td class="num"><strong>${fmtNum(r.final, 2) || '–'}</strong></td><td>${r.grade || 'Chưa có điểm'}${r.provisional ? html`<small>Tạm tính</small>` : r.override ? html`<small>Điểm nhập riêng</small>` : ''}</td>
         <td class="num"><button class="link" data-act="evaluate" data-id="${r.student.id}">Phiếu đánh giá</button></td></tr>`)}</tbody></table></div>
-      <p class="muted">Tổng kết tính theo trọng số khi mọi tiêu chí đã có điểm. Trước đó, điểm tạm tính là trung bình các việc đã chấm. Điểm nhập riêng trong hồ sơ sinh viên luôn được ưu tiên.</p>`;
+      <p class="muted">Điểm tổng kết tự tính lại mỗi khi bạn chấm một báo cáo, theo hệ số của từng việc và trọng số tiêu chí. Còn việc chưa có điểm thì ghi là tạm tính. Điểm nhập riêng trong hồ sơ sinh viên luôn được ưu tiên.</p>`;
   }
 
   function evaluationForm(s, data) {
@@ -145,6 +145,7 @@
     <input data-c="weight" type="number" min="1" max="100" step="any" value="${c.weight}" aria-label="Trọng số (%)"><select data-c="source" aria-label="Cách tính điểm">${TT.ui.options(TT.SOURCES, c.source)}</select>
     <button type="button" class="link quiet" data-c-remove aria-label="Bỏ tiêu chí này">Bỏ</button></li>`;
   const criteriaForm = (batch) => html`<p class="muted">Áp dụng cho cả đợt ${batch.name}. Tổng trọng số phải là 100%.</p>
+    <p class="actions">${TT.PRESETS.map((p, i) => html`<button type="button" data-c-preset="${i}">${p.name}</button>`)}</p>
     <ol class="criteria" data-criteria>${TT.criteriaOf(batch).map(criterionRow)}</ol>
     <p class="actions"><button type="button" class="link" data-c-add>Thêm tiêu chí</button><span>Tổng: <strong data-c-sum></strong></span></p>`;
   function wireCriteria(el) {
@@ -159,6 +160,7 @@
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-c-remove]')) TT.motion.reflow(list, () => e.target.closest('li').remove());
       else if (e.target.closest('[data-c-add]')) TT.motion.reflow(list, () => list.insertAdjacentHTML('beforeend', String(criterionRow({ name: '', weight: '', source: 'manual' }))));
+      else if (e.target.closest('[data-c-preset]')) list.innerHTML = TT.PRESETS[e.target.closest('[data-c-preset]').dataset.cPreset].list.map((c) => String(criterionRow(c))).join('');
       else return;
       show();
     });

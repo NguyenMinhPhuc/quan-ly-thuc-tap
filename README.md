@@ -102,7 +102,7 @@ Gói miễn phí giới hạn số lần gọi theo phút và theo ngày. Vượ
 
 - **Nhật ký tuần:** tuần tính từ thứ Hai đến Chủ nhật. Tuần đầu hoặc tuần cuối có dưới 4 ngày trong đợt thì không phải nộp. Nhật ký ngày không bắt buộc; nội dung được điền sẵn vào nhật ký tuần. Nộp rồi vẫn sửa được, ngày nộp giữ nguyên.
 - **Cảnh báo:** chia hai mức "Cần liên hệ ngay" và "Nên nhắc", có nút soạn sẵn thư nhắc trong ứng dụng thư. Ngưỡng chỉnh ở trang Cài đặt.
-- **Phiếu đánh giá:** ở trang Kết quả. Tiêu chí mặc định: kết quả công việc 60%, nhật ký tuần 10%, thái độ và kỷ luật 15%, kỹ năng làm việc và giao tiếp 15%. Sửa được cho từng đợt; đợt mới lấy lại từ đợt gần nhất.
+- **Phiếu đánh giá:** ở trang Kết quả, cho cả kỳ thực tập. Mặc định 100% lấy từ điểm các báo cáo nên tự tính hoàn toàn. Nút **Tiêu chí và trọng số** có sẵn ba bộ để chọn nhanh và sửa được cho từng đợt; đợt mới lấy lại từ đợt gần nhất.
 - **Xuất Excel:** một file `.xlsx` gồm trang tổng hợp và mỗi sinh viên một phiếu để in, ký.
 
 ## Hỏi đáp, nộp lại, lịch gặp và thông báo
@@ -119,9 +119,9 @@ Trang Thống kê gồm phần trăm việc đã xong, trạng thái việc, th�
 
 ## Cách tính
 
-- Điểm trung bình = tổng (điểm × hệ số) / tổng hệ số, chỉ tính việc đã hoàn thành và có điểm.
+- Điểm trung bình = tổng (điểm × hệ số) / tổng hệ số, tính việc đã hoàn thành và có điểm. Bật "Quá hạn mà chưa nộp thì tính 0 điểm" trong Cài đặt thì việc đó vào điểm trung bình là 0.
 - Điểm nhật ký tuần = số tuần đã nộp / số tuần đã qua × 10.
-- Điểm tổng kết = tổng (điểm tiêu chí × trọng số), có khi mọi tiêu chí đã có điểm. Trước đó hiện điểm trung bình các việc và ghi là tạm tính. Điểm Admin nhập riêng trong hồ sơ luôn được ưu tiên.
+- Điểm tổng kết = tổng (điểm tiêu chí × trọng số), có khi mọi tiêu chí đã có điểm. Chưa đủ thì hiện điểm trung bình các việc. Còn việc chưa có điểm thì ghi là tạm tính; hết đợt thì chỉ còn chờ bài đã nộp mà chưa chấm. Điểm Admin nhập riêng trong hồ sơ luôn được ưu tiên.
 - Điểm danh = (số buổi có mặt + số buổi đến trễ / 2) / số buổi được tính × 10. Vắng có phép và buổi đã hủy không được tính. Chỉ vào điểm tổng kết khi Admin thêm tiêu chí "Tự tính từ điểm danh".
 - Giờ làm: tuần có nhật ký tuần thì lấy số giờ ở đó, không thì cộng nhật ký ngày.
 - Xếp loại mặc định: từ 9 Xuất sắc, từ 8 Giỏi, từ 7 Khá, từ 5 Trung bình, dưới 5 Không đạt. Sửa ở trang Cài đặt.

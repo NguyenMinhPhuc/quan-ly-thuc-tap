@@ -10,7 +10,7 @@
     app: {
       name: 'Sổ thực tập', color: '#4a2c82',
       grades: [9, 8, 7, 5], // điểm thấp nhất của từng loại trong TT.GRADES, trừ loại cuối
-      dueDays: 14, redueDays: 3, allowLate: true,
+      dueDays: 14, redueDays: 3, allowLate: true, missedZero: false,
       report: TT.DEFAULT_REPORT,
       // "soon" là nên nhắc, "now" là cần liên hệ ngay. Tính bằng ngày, trừ khi ghi khác ở trang Cài đặt
       limits: { dueSoon: 2, quietSoon: 7, quietNow: 14, overdueNow: 7, overdueTasksNow: 2, weeksNow: 2, absentNow: 2, lowScore: 5 },
@@ -91,7 +91,7 @@
     if (!(ai.model in MODELS)) fail('Hãy chọn mẫu AI.');
     return {
       app: {
-        name, color: check.color(app.color), grades, limits, allowLate: Boolean(app.allowLate), report: check.report(app.report),
+        name, color: check.color(app.color), grades, limits, allowLate: Boolean(app.allowLate), missedZero: Boolean(app.missedZero), report: check.report(app.report),
         dueDays: number(app.dueDays, 'Số ngày làm mặc định', 1, 365), redueDays: number(app.redueDays, 'Số ngày sửa bài', 1, 90),
       },
       ai: {
